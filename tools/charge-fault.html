@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>充电中断判责工具 V0.7 · 绝缘/互锁责任推定｜绿修技研</title>
+<meta name="description" content="上传 ASC 报文与模拟量 CSV，自动解析 GB/T 27930 充电流程，按绝缘、互锁监测点电压、BST/CST 首发时序推定责任方向；无绝缘/互锁数据时按“谁先终止 / 谁无CAN信号”降级判责。本地解析不上传。">
+<link rel="canonical" href="https://lvxiutech.com/tools/charge-fault">
+<style>
+:root{--bg:#0b1224;--panel:#111c33;--panel2:#16233f;--line:#263653;--text:#e5edf8;--muted:#93a4bd;--green:#34d399;--yellow:#fbbf24;--red:#fb7185;--blue:#60a5fa;--purple:#a78bfa}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#0b1224,#101a30);color:var(--text);font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-size:14px}
+header{padding:20px 28px;border-bottom:1px solid var(--line);background:rgba(10,18,36,.9);position:sticky;top:0;z-index:10;backdrop-filter:blur(8px)}
+h1{margin:0;font-size:22px}.sub{color:var(--muted);margin-top:6px;font-size:13px;line-height:1.6}
+main{max-width:1540px;margin:0 auto;padding:22px 28px 50px}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;margin:16px 0;overflow:hidden}
+.hd{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.hd h2{margin:0;font-size:16px}.hint{color:var(--muted);font-size:12px}.bd{padding:16px}
+.upload{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:18px;border:1px dashed #42628f;border-radius:14px;background:rgba(22,35,63,.7)}
+input[type=file]{color:var(--muted)}button{border:1px solid #31507d;background:#1d355c;color:#eaf2ff;border-radius:9px;padding:9px 14px;cursor:pointer;font-size:13px}button:hover{background:#274779}button.secondary{background:#18243d}
+label{color:var(--muted);font-size:12px}.num{width:74px;background:#0d172b;border:1px solid #2c4062;color:#e5edf8;border-radius:7px;padding:6px 7px;margin-left:4px}
+select.num{width:92px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:16px;min-height:104px}.card h3{margin:0 0 10px;color:var(--muted);font-size:13px}.big{font-size:25px;font-weight:800}.unit{font-size:13px;color:var(--muted);margin-left:4px}.tag{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;border:1px solid #34507a;color:#bcd2f4;background:#172844;margin:2px 3px 2px 0;white-space:nowrap}.ok{color:#b8f7dc;border-color:#22785d;background:#103329}.bad{color:#fecdd3;border-color:#9f374b;background:#3a1722}.warn{color:#fde68a;border-color:#9a6b16;background:#382a10}.car{color:#fde68a;border-color:#9a6b16;background:#382a10}.pile{color:#fecdd3;border-color:#9f374b;background:#3a1722}.timeout{color:#bfdbfe;border-color:#285b99;background:#122c52}.link{color:#ddd6fe;border-color:#6d5bd0;background:#241d44}
+.verdict{border-left:5px solid var(--blue);padding:16px;border-radius:10px;background:#13233f}.verdict.car{border-color:var(--yellow);background:#2a2415}.verdict.pile{border-color:var(--red);background:#2b1b25}.verdict.both{border-color:var(--purple);background:#241d3a}.verdict.link{border-color:var(--purple);background:#211c3a}.verdict.unknown{border-color:#64748b;background:#182236}.title{font-weight:800;font-size:17px;margin-bottom:8px}.reason{line-height:1.7}.chain{margin-top:14px;border-top:1px solid #2a3a58;padding-top:10px}.chain-row{display:grid;grid-template-columns:165px 145px 1fr;gap:10px;padding:7px 0;border-bottom:1px dashed #22314d}.time{color:var(--muted);font-family:Consolas,monospace}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{border-bottom:1px solid #22314d;padding:9px 8px;text-align:left;vertical-align:top}th{color:#a9bad4;background:#101b31;position:sticky;top:0}.tablewrap{max-height:430px;overflow:auto}.mono{font-family:Consolas,"Courier New",monospace;color:#c9d8f2}.empty{color:var(--muted);text-align:center;padding:30px 10px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:14px}.chartbox{border:1px solid #22314d;border-radius:12px;background:#0d172b;padding:10px}.chartbox h4{margin:2px 0 8px;color:#b9c9e2;font-size:13px}canvas{width:100%;height:230px;display:block}
+.timeline{max-height:430px;overflow:auto}.event{display:grid;grid-template-columns:125px 145px 1fr;gap:10px;padding:8px 4px;border-bottom:1px solid #20304c}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px}.footer{color:#71839e;font-size:12px;line-height:1.8;margin:18px 4px}.steps{display:flex;gap:8px;flex-wrap:wrap}.step{border:1px solid #2c4062;background:#0d172b;border-radius:999px;padding:6px 11px;color:var(--muted);font-size:12px}.step.active{color:#eaf2ff;border-color:#4b78b8;background:#18345d}.step.done{color:#b8f7dc;border-color:#22785d;background:#103329}
+.evi{display:grid;grid-template-columns:210px 1fr;border-top:1px solid #22314d}
+.evi>div{padding:9px 10px;border-bottom:1px solid #1d2b45;font-size:12.5px;line-height:1.65}
+.evi>div:nth-child(odd){color:var(--muted);background:#0f1a2f}
+.evi .tag{margin-right:6px}
+@media(max-width:1100px){.grid4,.grid3,.grid2,.charts{grid-template-columns:1fr}.chain-row,.event{grid-template-columns:1fr}.evi{grid-template-columns:1fr}.evi>div:nth-child(odd){border-bottom:none}}
+#lvxbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:9px 20px;background:#0a1224;border-bottom:1px solid #1d2b45;font-size:12.5px;position:relative;z-index:11}
+#lvxbar a{color:#93a4bd;text-decoration:none}
+#lvxbar a:hover{color:#34d399}
+#lvxbar .lvxname{color:#cfe0f7;font-weight:600}
+#lvxbar .lvxlinks{margin-left:auto;display:flex;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div id="lvxbar">
+  <a href="../index.html">← 返回绿修技研</a>
+  <span class="lvxname">充电中断判责 V0.7</span>
+  <span class="lvxlinks">
+    <a href="../index.html#tools">全部工具</a>
+    <a href="../index.html#course">课程</a>
+    <a href="../index.html#device">工装</a>
+  </span>
+</div>
+<header>
+<h1>充电中断精准判责 · 绝缘/互锁责任推定 <span class="tag">GB/T 27930-2015</span> <span class="tag ok">绿修技研 V0.7</span></h1>
+<div class="sub">证据优先级：<b>①绝缘数值/状态 ②互锁(监测点)电压 ③报文停止时序 ④通信中断</b>。直流接口重点是 CC1、CC2、A+/A-、S+/S- 和 PE；<b>CP 是交流接口信号，不作为直流快充标准诊断项</b>。ASC 只含 CAN 报文，CC 电压、A+ 电压、绝缘阻值、互锁监测点电压需 CSV/工装采样或万用表录入；若 BMS/桩私有帧上报绝缘值，可在“私有报文信号映射”里按 CAN ID + 字节位置提取。<b>没有绝缘/互锁数据时按两级降级判责：两侧都有报文→谁先发终止谁优先；某一侧完全没有 CAN 信号→无信号方优先。</b></div>
+</header>
+<main>
+<section class="panel"><div class="bd">
+<div class="upload">
+  <div><b>① ASC 报文</b><br><input id="ascFile" type="file" accept=".asc,.txt,.log"></div>
+  <div><b>② 模拟量 CSV（可选）</b><br><input id="csvFile" type="file" accept=".csv,.txt"></div>
+  <button id="runBtn">重新分析</button>
+  <button id="templateBtn" class="secondary">下载CSV模板</button>
+  <button id="demoBtn" class="secondary">载入演示</button>
+  <button id="clearBtn" class="secondary">清空</button>
+  <label><input id="dedup" type="checkbox" checked> 合并双通道重复帧</label>
+  <span id="fileInfo" class="hint"></span>
+</div>
+<div class="upload" style="margin-top:12px">
+  <span class="hint">参考阈值（需按车型、桩型和工装分压电路标定）：</span>
+  <label>CC1完全连接<input id="cc1Min" class="num" value="3.2">~<input id="cc1Max" class="num" value="4.8">V</label>
+  <label>CC2连接后<input id="cc2Min" class="num" value="5.2">~<input id="cc2Max" class="num" value="6.8">V</label>
+  <label>A+低于<input id="vMin" class="num" value="11.4">V</label>
+  <label>绝缘低于<input id="insMin" class="num" value="100">kΩ</label>
+  <label>互锁正常<input id="hvilMin" class="num" value="4.0">~<input id="hvilMax" class="num" value="6.0">V</label>
+  <label>CC电阻参考<input id="rMin" class="num" value="900">~<input id="rMax" class="num" value="1100">Ω</label>
+</div>
+<div class="panel" style="margin:14px 0 0">
+  <div class="hd"><h2>万用表/工装实测录入</h2><span class="hint">没有连续 CSV 时，可把关键测量值加入时间轴；终端电阻请在断电、拔钥匙并确认高压母线无电后测量</span></div>
+  <div class="bd">
+    <div class="upload" style="border-style:solid">
+      <label>时间s<input id="mT" class="num" placeholder="自动"></label>
+      <label>CC1 V<input id="mCC1" class="num" step="0.01"></label>
+      <label>CC2 V<input id="mCC2" class="num" step="0.01"></label>
+      <label>A+ V<input id="mA" class="num" step="0.01"></label>
+      <label>互锁V<input id="mHvil" class="num" step="0.01"></label>
+      <label>绝缘kΩ<input id="mIns" class="num" step="1"></label>
+      <label>CAN-H V<input id="mCH" class="num" step="0.01"></label>
+      <label>CAN-L V<input id="mCL" class="num" step="0.01"></label>
+      <label>终端Ω<input id="mR" class="num" step="1"></label>
+      <input id="mNote" placeholder="备注，如：拔枪/插枪/断电测量" style="flex:1;min-width:220px;background:#0d172b;border:1px solid #2c4062;color:#e5edf8;border-radius:8px;padding:9px">
+      <button id="addMeasureBtn">加入记录</button>
+    </div>
+    <div id="terminalVerdict" class="hint" style="margin-top:10px">终端电阻判读：两个 120Ω 终端并联时，CAN-H/CAN-L 间常见约 60Ω；单个约 120Ω 可能表示另一端终端或线束未接入。</div>
+    <div class="tablewrap" style="max-height:220px;margin-top:10px"><table><thead><tr><th>时间</th><th>CC1</th><th>CC2</th><th>A+</th><th>互锁</th><th>绝缘</th><th>CAN-H/L</th><th>终端电阻</th><th>备注</th></tr></thead><tbody id="measureTable"></tbody></table></div>
+  </div>
+</div>
+<div class="steps" style="margin-top:14px">
+  <span class="step" id="stConnect">连接/导引</span><span class="step" id="stPower">低压辅助</span>
+  <span class="step" id="stIns">绝缘</span><span class="step" id="stHand">握手辨识</span>
+  <span class="step" id="stCfg">参数配置</span><span class="step" id="stCharge">充电</span>
+  <span class="step" id="stEnd">结束/中止</span>
+</div>
+</div></section>
+
+<section class="grid4">
+ <div class="card"><h3>BCL 车辆需求</h3><div><span id="bclV" class="big">--</span><span class="unit">V</span></div><div style="margin-top:8px"><span id="bclI" class="big">--</span><span class="unit">A</span><span id="bclMode" class="tag">--</span></div></div>
+ <div class="card"><h3>CCS 充电机输出</h3><div><span id="ccsV" class="big">--</span><span class="unit">V</span></div><div style="margin-top:8px"><span id="ccsI" class="big">--</span><span class="unit">A</span><span id="ccsP" class="tag">-- kW</span><span id="ccsAllow" class="tag">--</span></div></div>
+ <div class="card"><h3>BCS 电池状态</h3><div><span id="bcsV" class="big">--</span><span class="unit">V</span></div><div style="margin-top:8px"><span id="bcsI" class="big">--</span><span class="unit">A</span><span id="soc" class="tag">SOC --%</span></div></div>
+ <div class="card"><h3>记录范围</h3><div class="kv"><span class="k">CAN帧</span><b id="frameCount">0</b><span class="k">采样点</span><b id="sampleCount">0</b><span class="k">时间</span><b id="timeRange">--</b><span class="k">阶段</span><b id="phase">未识别</b></div></div>
+</section>
+
+<section class="panel"><div class="hd"><h2>智能判责结论</h2><span class="hint">协议层 + 模拟信号时序，不替代硬件测量</span></div><div class="bd">
+ <div id="verdict" class="verdict unknown"><div class="title">等待文件</div><div>上传 ASC；如有 CC1/CC2/A+/绝缘/互锁/CAN 采样 CSV，可一并上传，也可在上方手动录入万用表数据。</div></div>
+ <div id="stopSeqBox" class="verdict unknown" style="margin-top:14px">
+   <div class="title">BST/CST 首发时序</div>
+   <div>上传报文后，将按最早一帧 BST/CST、时间差和“确认收到对方中止帧”位判断停止动作的首发方向。</div>
+ </div>
+ <div class="grid2" style="margin-top:14px">
+  <div><h3 style="color:var(--yellow)">BMS/车端：BST、BEM、BSM</h3><div id="carList" class="empty">暂无</div></div>
+  <div><h3 style="color:var(--red)">充电机/桩端：CST、CEM</h3><div id="pileList" class="empty">暂无</div></div>
+ </div>
+</div></section>
+
+<section class="panel"><div class="hd"><h2>绝缘 / 互锁 证据矩阵与降级判责</h2><span class="hint">先看硬证据；无绝缘/互锁数据时按“谁先终止 / 谁无CAN信号”两级降级</span></div><div class="bd">
+ <div id="evidenceGrid" class="evi"></div>
+ <div id="respBox" class="verdict unknown" style="margin-top:14px"><div class="title">等待数据</div><div>上传报文或录入测量值后，这里给出绝缘/互锁证据与责任方向。</div></div>
+ <div class="footer" style="margin-bottom:0">降级规则说明：规则①两侧都在持续发送 CAN 报文 → 谁先发出终止帧（BST/CST 首帧且非应答位）谁优先担责；规则②某一侧在整个录制窗口内没有任何 CAN 报文，或明显早于另一侧静默 → 通信缺失方优先担责。两条规则都是“概率责任”，最终定责仍需硬件测量、故障码与实车波形。</div>
+</div></section>
+
+<section class="panel"><div class="hd"><h2>参数曲线与异常标记</h2><span class="hint">CAN 曲线来自 ASC；模拟曲线来自 CSV / 手动 / 私有CAN映射</span></div><div class="bd">
+ <div class="charts">
+  <div class="chartbox"><h4>电压：BCL / CCS / BCS</h4><canvas id="chartV"></canvas></div>
+  <div class="chartbox"><h4>电流：BCL / CCS / BCS</h4><canvas id="chartI"></canvas></div>
+  <div class="chartbox"><h4>SOC</h4><canvas id="chartSOC"></canvas></div>
+  <div class="chartbox"><h4>电池温度 BSM</h4><canvas id="chartT"></canvas></div>
+  <div class="chartbox"><h4>就绪/允许状态：BRO / CRO / CCS允许充电</h4><canvas id="chartReady"></canvas></div>
+  <div class="chartbox"><h4>绝缘状态（BSM状态位：0正常 / 1不可信 / 2故障）</h4><canvas id="chartInsState"></canvas></div>
+  <div class="chartbox"><h4>CC1 / CC2 电压（CSV或手动）</h4><canvas id="chartCC"></canvas></div>
+  <div class="chartbox"><h4>CC1 / CC2 等效电阻（CSV或手动）</h4><canvas id="chartCCR"></canvas></div>
+  <div class="chartbox"><h4>A+ 低压辅助电源（CSV或手动）</h4><canvas id="chartPwr"></canvas></div>
+  <div class="chartbox"><h4>绝缘电阻 kΩ（CSV/手动/私有CAN）</h4><canvas id="chartIns"></canvas></div>
+  <div class="chartbox"><h4>互锁监测点电压（CSV/手动/私有CAN）</h4><canvas id="chartHvil"></canvas></div>
+  <div class="chartbox"><h4>CAN-H / CAN-L 采样（CSV或手动）</h4><canvas id="chartBus"></canvas></div>
+  <div class="chartbox" style="grid-column:1/-1"><h4>自定义私有报文信号（其他用途）</h4><canvas id="chartCustom"></canvas></div>
+ </div>
+</div></section>
+
+<section class="panel"><div class="hd"><h2>私有报文信号映射（绝缘值 / 互锁电压等）</h2><span class="hint">国标不提供绝缘阻值；若 BMS/桩私有帧有上报，按 CAN ID + 起始字节提取后自动进曲线并参与判责</span></div><div class="bd">
+ <div class="upload" style="border-style:solid">
+   <label>名称<input id="csName" placeholder="绝缘电阻" style="width:104px;background:#0d172b;border:1px solid #2c4062;color:#e5edf8;border-radius:7px;padding:6px 7px;margin-left:4px"></label>
+   <label>CAN ID(hex)<input id="csId" class="num" style="width:104px" placeholder="18FF50F4"></label>
+   <label>起始字节<input id="csStart" class="num" style="width:56px" value="1"></label>
+   <label>长度<select id="csLen"><option>1</option><option selected>2</option><option>4</option></select></label>
+   <label>字节序<select id="csOrder"><option value="le">小端</option><option value="be">大端</option></select></label>
+   <label>系数<input id="csFactor" class="num" style="width:60px" value="1"></label>
+   <label>偏移<input id="csOffset" class="num" style="width:60px" value="0"></label>
+   <label>单位<input id="csUnit" class="num" style="width:60px" value="kΩ"></label>
+   <label>用途<select id="csRole"><option value="ins">绝缘kΩ</option><option value="hvil">互锁V</option><option value="other">其他</option></select></label>
+   <button id="csAdd">添加信号</button>
+   <button id="csClear" class="secondary">清空映射</button>
+ </div>
+ <div id="csList" class="hint" style="margin-top:8px">尚未配置自定义信号。例：绝缘值 2 字节小端、系数 1、偏移 0，单位 kΩ。</div>
+</div></section>
+
+<section class="grid2">
+ <div class="panel"><div class="hd"><h2>合并事件时间轴</h2><span class="hint">重复周期帧按内容合并</span></div><div class="bd timeline" id="timeline"><div class="empty">暂无事件</div></div></div>
+ <div class="panel"><div class="hd"><h2>直流接口信号与数据来源</h2><span class="hint">CSV 表头可中英文</span></div><div class="bd">
+  <div id="signalSupport" class="reason"></div>
+  <div class="footer">
+   推荐 CSV 表头：<span class="mono">time,cc1,cc2,cc1r,cc2r,aux,insulation,hvil,canh,canl,terminal,note</span><br>
+   时间支持秒或毫秒。ASC 是 CAN 日志，不包含 CC 分压、A+ 电压、绝缘电阻、互锁监测点电压或终端电阻；除非车厂/桩厂私有 CAN 帧明确上报，否则不能从标准 GB/T 27930 报文直接还原这些硬线量。<br>
+   <b>CP/PWM 属于交流充电导引信号，不是 GB/T 20234.3 直流快充接口的标准引脚。</b>
+  </div>
+ </div></div>
+</section>
+
+<section class="panel"><div class="hd"><h2>CAN ID / PGN 统计</h2></div><div class="bd tablewrap"><table><thead><tr><th>CAN ID</th><th>方向</th><th>PGN</th><th>报文</th><th>帧数</th><th>平均周期</th><th>最大间隔</th><th>最后数据</th><th>摘要</th></tr></thead><tbody id="idTable"></tbody></table></div></section>
+<section class="panel"><div class="hd"><h2>关键报文明细</h2></div><div class="bd tablewrap"><table><thead><tr><th>时间</th><th>ID</th><th>名称</th><th>数据</th><th>解析</th></tr></thead><tbody id="msgTable"></tbody></table></div></section>
+<div class="footer">判责边界：CEM/BEM 是“报告方未收到对方报文”，默认不把报告方当作故障发起方；缺失报文的发送方、总线链路、网关路由、接收端硬件和供电均需结合波形、终端电阻、故障码与实车测量确认。绝缘故障属整车对地参数，必须分段测量后才能落到具体部件；互锁监测点电压异常优先指向车辆高压互锁回路（车端）。<br>绿修技研 · lvxiutech.com ｜ 本工具为教学与维修辅助，结论为概率推定，不替代厂家维修手册与实车验证。</div>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const HEX=n=>"0x"+n.toString(16).toUpperCase().padStart(2,"0");
+const u16=(d,i)=>(d[i]|d[i+1]<<8)>>>0, valid=v=>v!==0xFFFF&&v!==0xFFFE;
+const volt=v=>valid(v)?v*.1:null, curr=v=>valid(v)?v*.1-400:null, f1=v=>v==null||Number.isNaN(v)?"--":v.toFixed(1);
+const EPS=.03;
+const CUSTOM_PALETTE=["#f472b6","#22d3ee","#facc15","#4ade80","#c084fc","#fb923c"];
+const PGN={0x2600:["CHM 充电机握手","pile"],0x2700:["BHM 车辆握手","car"],0x0100:["CRM 充电机辨识","pile"],0x0200:["BRM BMS辨识/多包","car"],0x0600:["BCP 电池参数/多包","car"],0x0700:["CTS 时间同步","pile"],0x0800:["CML 充电机能力","pile"],0x0900:["BRO BMS就绪","car"],0x0A00:["CRO 充电机就绪","pile"],0x1000:["BCL 电池需求","car"],0x1100:["BCS 电池总状态","car"],0x1200:["CCS 充电机状态","pile"],0x1300:["BSM 电池状态","car"],0x1500:["BMV 单体电压","car"],0x1600:["BMT 温度","car"],0x1900:["BST BMS中止","car"],0x1A00:["CST 充电机中止","pile"],0x1C00:["BSD BMS统计","car"],0x1D00:["CSD 充电机统计","pile"],0x1E00:["BEM BMS错误","car"],0x1F00:["CEM 充电机错误","pile"],0xEC00:["TP.CM 多包管理","both"],0xEB00:["TP.DT 多包数据","both"]};
+const TIMEOUT_MS={BRM:5000,BCP:5000,BRO:5000,BCS:5000,BCL:1000,BST:5000,BSD:5000,CRM:5000,CTS:5000,CML:5000,CRO:5000,CCS:1000,CST:5000,CSD:5000};
+let ascText="",csvText="",manualEntries=[],customSignals=[];
+const S=resetState();
+function resetState(){return {frames:[],samples:[],manual:[],groups:new Map(),events:[],rows:[],bst:[],cst:[],bem:[],cem:[],bsmFaults:[],canErrors:[],phase:"未识别",first:null,last:null,
+ series:{bcl:[],ccs:[],bcs:[],bsm:[],cc:[],ccr:[],pwr:[],ins:[],bus:[],hvil:[],insState:[],bro:[],cro:[],allow:[],custom:[]},
+ seenTimeout:new Set(),seenBsm:new Set(),seenAna:new Set(),insSrc:new Set(),
+ insCan:{present:false,bad:false,badT:null,last:null},bstIns:null,point2:null};}
+function pgn(id){const pf=(id>>>16)&255,ps=(id>>>8)&255,edp=(id>>>25)&1,dp=(id>>>24)&1;let x=(edp<<17)|(dp<<16)|(pf<<8);if(pf>=240)x|=ps;return x>>>0}
+function bits(b,s){return (b>>s)&3} function hex(d){return d.map(x=>x.toString(16).padStart(2,"0").toUpperCase()).join(" ")}
+function addEvent(t,type,text,cls,key,estStart){S.events.push({t,type,text,cls,key:key||type+"|"+text,estStart:estStart??t});if(S.events.length>5000)S.events.shift()}
+function addRow(t,id,name,data,text){S.rows.push({t,id,name,data,text});if(S.rows.length>1000)S.rows.shift()}
+
+function dBCL(d){if(d.length<5)return null;let v=volt(u16(d,0)),a=curr(u16(d,2)),m=d[4]===1?"恒压":d[4]===2?"恒流":"模式"+d[4];return{v,a,m,text:`需求 ${f1(v)}V / ${f1(a)}A，${m}`}}
+function dCCS(d){if(d.length<7)return null;let v=volt(u16(d,0)),a=curr(u16(d,2)),min=u16(d,4),al=bits(d[6],0);return{v,a,min,al,text:`输出 ${f1(v)}V / ${f1(a)}A，${min}min，${al===1?"允许":al===0?"暂停":"不可信"}`}}
+function dBCS(d){if(d.length<7)return null;let v=volt(u16(d,0)),a=curr(u16(d,2)),soc=d[6],r=d.length>=9?u16(d,7):null;return{v,a,soc,r,text:`电池 ${f1(v)}V / ${f1(a)}A，SOC ${soc}%`}}
+function dBSM(d){if(d.length<7)return null;let hi=d[1]-50,lo=d[3]-50,b5=d[5],b6=d[6],f=[];[[bits(b5,0),"单体电压"],[bits(b5,2),"SOC"],[bits(b5,4),"充电电流"],[bits(b5,6),"电池温度"],[bits(b6,0),"绝缘"],[bits(b6,2),"输出连接器"]].forEach(([x,n])=>{if(x===1)f.push(n+"异常");if(x===2)f.push(n+"不可信")});return{hi,lo,f,text:`温度 ${lo}~${hi}℃`+(f.length?"；"+f.join("、"):"；状态正常")}}
+function dBST(d){if(d.length<4)return{text:"长度不足",reach:[],faults:[],errors:[],cross:null};let b0=d[0],fw=d[1]|d[2]<<8,e=d[3],reach=[],faults=[],errors=[],cross=bits(b0,6);if(bits(b0,0)===1)reach.push("SOC目标");if(bits(b0,2)===1)reach.push("总压目标");if(bits(b0,4)===1)reach.push("单体目标");if(cross===1)reach.push("确认收到CST");[[0,"绝缘"],[2,"输出连接器过温"],[4,"BMS元件/连接器过温"],[6,"充电连接器"],[8,"电池过温"],[10,"高压继电器"],[12,"监测点2电压"],[14,"其他"]].forEach(([s,n])=>{if(((fw>>s)&3)===1)faults.push(n)});if(bits(e,0)===1)errors.push("电流过大");if(bits(e,2)===1)errors.push("电压异常");return{reach,faults,errors,cross,text:[reach.length?"条件:"+reach.join("、"):"",faults.length?"故障:"+faults.join("、"):"",errors.length?"错误:"+errors.join("、"):""].filter(Boolean).join("；")||"原因位未置位"}}
+function dCST(d){if(d.length<4)return{text:"长度不足",reasons:[],faults:[],errors:[],cross:null};let b0=d[0],fw=d[1]|d[2]<<8,e=d[3],reasons=[],faults=[],errors=[],cross=bits(b0,6);if(bits(b0,0)===1)reasons.push("达到设定条件");if(bits(b0,2)===1)reasons.push("人工中止");if(bits(b0,4)===1)reasons.push("故障中止");if(cross===1)reasons.push("确认收到BST");[[0,"充电机过温"],[2,"充电连接器"],[4,"充电机内部过温"],[6,"电量不能传送"],[8,"急停"],[10,"其他"]].forEach(([s,n])=>{if(((fw>>s)&3)===1)faults.push(n)});if(bits(e,0)===1)errors.push("电流不匹配");if(bits(e,2)===1)errors.push("电压异常");return{reasons,faults,errors,cross,text:[reasons.length?"原因:"+reasons.join("、"):"",faults.length?"故障:"+faults.join("、"):"",errors.length?"错误:"+errors.join("、"):""].filter(Boolean).join("；")||"原因位未置位"}}
+function dErr(d,names){let out=[];for(let i=0;i<7;i++){let byte=Math.floor(i/4);if(d[byte]&&bits(d[byte],(i%4)*2)===1)out.push(names[i])}return out}
+function phase(p){if([0x2600,0x2700].includes(p))S.phase="握手";else if([0x0100,0x0200,0x0600,0x0700,0x0800,0x0900,0x0A00].includes(p))S.phase="参数配置";else if([0x1000,0x1100,0x1200,0x1300].includes(p))S.phase="充电";else if([0x1E00,0x1F00].includes(p))S.phase="错误/超时";else if([0x1900,0x1A00,0x1C00,0x1D00].includes(p))S.phase="结束"}
+
+function readCustom(d,cs){
+ const b=d.slice(cs.start-1,cs.start-1+cs.len);if(b.length<cs.len)return null;
+ let raw=0;
+ if(cs.be){for(let i=0;i<b.length;i++)raw=raw*256+b[i]}else{for(let i=b.length-1;i>=0;i--)raw=raw*256+b[i]}
+ return raw*cs.factor+cs.offset;
+}
+
+function parseAsc(text){
+ const seen=new Set();let n=0;
+ text.split(/\r?\n/).forEach((line,lineNo)=>{
+  if(/errorframe|error\s*frame|busoff|bus-off/i.test(line)){
+   const em=line.match(/([\d]+\.[\d]+)/);const t=em?+em[1]:(S.last??0);
+   const key="CANERR|"+line.trim().slice(0,160);
+   if(!S.seenAna.has(key)){S.seenAna.add(key);S.canErrors.push({t,text:line.trim()});addEvent(t,"CAN错误帧/总线异常",line.trim().slice(0,180),"link",key)}
+   return;
+  }
+  const m=line.match(/^\s*([\d.]+)\s+(?:\d+\s+)?([0-9a-fA-F]{6,8})x?\s+Rx\s+d\s+(\d+)\s+((?:[0-9a-fA-F]{2}\s*)+)/);if(!m)return;
+  let t=+m[1],id=parseInt(m[2],16),len=+m[3],d=m[4].trim().split(/\s+/).map(x=>parseInt(x,16));if(d.length<Math.min(len,1))return;
+  if($("dedup").checked){let k=t.toFixed(6)+id+hex(d);if(seen.has(k))return;seen.add(k)}
+  let f={t,id,d};S.frames.push(f);n++;S.first=S.first==null?t:Math.min(S.first,t);S.last=t;
+  let pg=pgn(id),meta=PGN[pg]||["厂商/未定义","unknown"],g=S.groups.get(id)||{id,pg,name:meta[0],dir:meta[1],count:0,times:[],last:d,summary:"",gaps:[]};
+  if(g.times.length){let gap=t-g.times[g.times.length-1];if(gap>0)g.gaps.push(gap)}g.count++;g.times.push(t);g.last=d;S.groups.set(id,g);
+  let sum="";
+  if(pg===0x1000){let x=dBCL(d);if(x){sum=x.text;S.series.bcl.push({t,v:x.v,a:x.a});up("bclV",f1(x.v));up("bclI",f1(x.a));$("bclMode").textContent=x.m;addRow(t,HEX(id),meta[0],hex(d),sum)}}
+  if(pg===0x1200){let x=dCCS(d);if(x){sum=x.text;S.series.ccs.push({t,v:x.v,a:x.a});S.series.allow.push({t,y:x.al===1?1:0});up("ccsV",f1(x.v));up("ccsI",f1(x.a));$("ccsP").textContent=Math.abs(x.v*x.a/1000).toFixed(2)+" kW";let al=$("ccsAllow");al.textContent=x.al===1?"允许":x.al===0?"暂停":"不可信";al.className="tag "+(x.al===1?"ok":x.al===0?"warn":"bad");addRow(t,HEX(id),meta[0],hex(d),sum)}}
+  if(pg===0x1100){let x=dBCS(d);if(x){sum=x.text;S.series.bcs.push({t,v:x.v,a:x.a,soc:x.soc});up("bcsV",f1(x.v));up("bcsI",f1(x.a));$("soc").textContent="SOC "+x.soc+"%";addRow(t,HEX(id),meta[0],hex(d),sum)}}
+  if(pg===0x1300){let x=dBSM(d);if(x){sum=x.text;S.series.bsm.push({t,hi:x.hi,lo:x.lo});addRow(t,HEX(id),meta[0],hex(d),sum);if(x.f.length){let key=x.f.join("、");if(!S.seenBsm.has(key)){S.seenBsm.add(key);S.bsmFaults.push({t,...x});addEvent(t,"BSM故障",sum,"car","BSM|"+key)}}
+    if(d.length>=7){const s1=bits(d[6],0),lv=s1===1?2:s1===2?1:0;S.insCan.present=true;S.series.insState.push({t,y:lv});if(lv>0&&(!S.insCan.bad||S.insCan.badT==null||t<S.insCan.badT)){S.insCan.bad=true;S.insCan.badT=t}
+     if(S.insCan.last!==lv){S.insCan.last=lv;addEvent(t,"绝缘状态(CAN)",`BSM绝缘状态=${lv===0?"正常":lv===1?"不可信":"故障"}（按0正常/1故障/2不可信解析，位序需按车型核对）`,lv===0?"ok":"bad","INSSTATE")}}
+  }}
+  if(pg===0x0900){const r=bits(d[0],0)===1?1:0;S.series.bro.push({t,y:r});sum=`BMS充电就绪：${r?"是":"否"}`;addRow(t,HEX(id),meta[0],hex(d),sum)}
+  if(pg===0x0A00){const r=bits(d[0],0)===1?1:0;S.series.cro.push({t,y:r});sum=`充电机就绪：${r?"是":"否"}`;addRow(t,HEX(id),meta[0],hex(d),sum)}
+  if(pg===0x1C00){let soc=d[0],lo=u16(d,1)*.01,hi=u16(d,3)*.01,tx=`SOC${soc}%，单体${lo.toFixed(2)}~${hi.toFixed(2)}V，温度${d[5]-50}~${d[6]-50}℃`;addRow(t,HEX(id),meta[0],hex(d),tx);addEvent(t,"BSD",tx,"car")}
+  if(pg===0x1D00){let tx=`${u16(d,0)}min，${(u16(d,2)*.1).toFixed(1)}kWh`;addRow(t,HEX(id),meta[0],hex(d),tx);addEvent(t,"CSD",tx,"pile")}
+  if(pg===0x1900){let x=dBST(d);S.bst.push({t,seq:lineNo,...x});addRow(t,HEX(id),"BST",hex(d),x.text);addEvent(t,"BST",x.text,"car","BST|"+x.text);
+   if(x.faults.includes("绝缘")&&!S.bstIns){S.bstIns={t};S.insCan.present=true;S.insCan.bad=true;if(S.insCan.badT==null||t<S.insCan.badT)S.insCan.badT=t}
+   if(x.faults.includes("监测点2电压")&&!S.point2)S.point2={t};
+   if(x.faults.includes("高压继电器"))addEvent(t,"BST高压继电器故障","BMS报高压继电器故障，结合接触器粘连/驱动与绝缘检查","bad","BSTRELAY");
+  }
+  if(pg===0x1A00){let x=dCST(d);S.cst.push({t,seq:lineNo,...x});addRow(t,HEX(id),"CST",hex(d),x.text);addEvent(t,"CST",x.text,"pile","CST|"+x.text)}
+  if(pg===0x1E00){dErr(d,["CRM00超时","CRMAA超时","CTS/CML超时","CRO超时","CCS超时","CST超时","CSD超时"]).forEach(item=>{let key="BEM|"+item;if(!S.seenTimeout.has(key)){S.seenTimeout.add(key);S.bem.push({t,item});addEvent(t,"BEM：桩报文缺失",item,"timeout",key,t-(TIMEOUT_MS[item.replace(/超时.*/,"")]||5000)/1000)}})}
+  if(pg===0x1F00){dErr(d,["BRM超时","BCP超时","BRO超时","BCS超时","BCL超时","BST超时","BSD超时"]).forEach(item=>{let key="CEM|"+item;if(!S.seenTimeout.has(key)){S.seenTimeout.add(key);S.cem.push({t,item});addEvent(t,"CEM：车报文缺失",item,"timeout",key,t-(TIMEOUT_MS[item.replace("超时","")]||5000)/1000)}})}
+  if(customSignals.length)customSignals.forEach(cs=>{if(cs.id!==id)return;const v=readCustom(d,cs);if(v!=null)cs.points.push({t,v})});
+  g.summary=sum||g.summary;phase(pg);
+ });
+ detectGaps();scanCustom();
+}
+function up(id,txt){$(id).textContent=txt}
+
+function parseCSV(text){
+ const lines=text.split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)return;
+ const delim=lines[0].includes("\t")?"\t":lines[0].includes(";")?";":",";
+ const rawH=lines[0].split(delim).map(h=>h.trim().toLowerCase());
+ const map={time:["time","t","timestamp","时间","毫秒","ms"],cc1:["cc1v","cc1电压","cc1"],cc2:["cc2v","cc2电压","cc2"],cc1r:["cc1r","cc1电阻","cc1resistance"],cc2r:["cc2r","cc2电阻","cc2resistance"],aux:["aux12v","avoltage","aplus","a+","v12","12v","辅助电源","低压辅助","a正"],ins:["insulation","insul","ins","绝缘","绝缘电阻","绝缘值"],hvil:["hvil","hvilv","interlock","互锁","互锁电压","互锁监测点","监测点电压","监测点"],canh:["canh","can_h","can高","canh电压"],canl:["canl","can_l","can低","canl电压"],terminal:["terminal","termination","终端电阻","终端"]};
+ const colIndex=aliases=>{let exact=rawH.findIndex(h=>aliases.some(x=>h===x));if(exact>=0)return exact;return rawH.findIndex(h=>aliases.some(x=>x.length>2&&h.includes(x)))};
+ const idx={};Object.keys(map).forEach(k=>{idx[k]=colIndex(map[k])});
+ let rows=lines.slice(1).map(l=>l.split(delim).map(x=>parseFloat(x.replace(",",".")))).filter(r=>r.some(Number.isFinite));
+ let ts=rows.map(r=>idx.time>=0?r[idx.time]:NaN).filter(Number.isFinite);let scale=1;if(ts.length>2){let diffs=ts.slice(1).map((x,i)=>x-ts[i]).filter(x=>x>0).sort((a,b)=>a-b);let med=diffs[Math.floor(diffs.length/2)];if(med>10)scale=.001}
+ rows.forEach(r=>{let o={t:(idx.time>=0?r[idx.time]:S.samples.length)*scale};["cc1","cc2","cc1r","cc2r","aux","ins","hvil","canh","canl","terminal"].forEach(k=>{if(idx[k]>=0&&Number.isFinite(r[idx[k]]))o[k]=r[idx[k]]});S.samples.push(o)});
+ if(idx.ins>=0)S.insSrc.add("CSV");
+ S.samples.sort((a,b)=>a.t-b.t);if(S.samples.length){S.first=S.first==null?S.samples[0].t:Math.min(S.first,S.samples[0].t);S.last=S.last==null?S.samples.at(-1).t:Math.max(S.last,S.samples.at(-1).t)}
+ scanAnalog();
+}
+function terminalJudge(r){
+ if(!Number.isFinite(r)||r<=0)return null;
+ if(r>=54&&r<=66)return {level:"ok",text:`${r.toFixed(1)}Ω，接近两个120Ω终端并联的约60Ω`};
+ if(r>=100&&r<=130)return {level:"warn",text:`${r.toFixed(1)}Ω，接近单个120Ω终端，需查另一端终端/线束/接插件`};
+ if(r<54)return {level:"bad",text:`${r.toFixed(1)}Ω偏低，可能存在额外终端、线束短路或测量误差`};
+ return {level:"bad",text:`${r.toFixed(1)}Ω偏大或接近开路，需查终端电阻、CAN-H/CAN-L断线和接插件`};
+}
+function scanAnalog(){
+ const c1min=+$("cc1Min").value,c1max=+$("cc1Max").value,c2min=+$("cc2Min").value,c2max=+$("cc2Max").value,vMin=+$("vMin").value,insMin=+$("insMin").value,rMin=+$("rMin").value,rMax=+$("rMax").value,hMin=+$("hvilMin").value,hMax=+$("hvilMax").value;let last={};
+ S.samples.forEach(s=>{
+  function once(key,cond,type,text,cls){if(cond&&last[key]!==true){last[key]=true;addEvent(s.t,type,text,cls,"ANA|"+key)}if(!cond)last[key]=false}
+  // 日志开头尚未插枪时 CC 可能为 12V/0V 待机状态；已有 CAN 会话后再跌落才作为充电中异常。
+  const beforeSession = S.frames.length && S.first!=null && s.t < S.first-0.5;
+  if(s.cc1!=null && !beforeSession)once("cc1",s.cc1<c1min||s.cc1>c1max,"CC1连接电压异常",`CC1=${s.cc1.toFixed(2)}V，完全连接参考 ${c1min}~${c1max}V（检测点1 U1d）`,"link");
+  if(s.cc2!=null && !beforeSession)once("cc2",s.cc2<c2min||s.cc2>c2max,"CC2连接电压异常",`CC2=${s.cc2.toFixed(2)}V，连接后参考 ${c2min}~${c2max}V（检测点2 U2b）；未连接约12V、开关断开可能为0V`,"link");
+  if(s.cc1r!=null)once("cc1r",s.cc1r<rMin||s.cc1r>rMax,"CC1电阻异常",`CC1等效/部件电阻=${s.cc1r.toFixed(0)}Ω，参考 ${rMin}~${rMax}Ω，具体以车型电路为准`,"link");
+  if(s.cc2r!=null)once("cc2r",s.cc2r<rMin||s.cc2r>rMax,"CC2电阻异常",`CC2等效/部件电阻=${s.cc2r.toFixed(0)}Ω，参考 ${rMin}~${rMax}Ω，具体以车型电路为准`,"link");
+  if(s.aux!=null)once("aux",s.aux<vMin,"A+辅助电源异常",`A+=${s.aux.toFixed(2)}V，低于当前设定下限 ${vMin}V；若为24V系统请按厂家规格调整`,"link");
+  if(s.ins!=null)once("ins",s.ins<insMin,"绝缘异常",`绝缘=${s.ins.toFixed(1)}kΩ，低于工具设定阈值；阈值需按电压等级和车型标准确认`,"bad");
+  if(s.hvil!=null)once("hvil",s.hvil<hMin||s.hvil>hMax,"互锁监测点电压异常",`互锁监测点=${s.hvil.toFixed(2)}V，正常参考 ${hMin}~${hMax}V；低于下限多为互锁回路断开（高压部件/接插件/线束），高于上限需查上拉与采样回路`,"bad");
+  // 低速ADC不能凭差分电压判CAN波形；只标记明显超出收发器/接口范围的硬线电平。
+  if(s.canh!=null)once("canh",s.canh>4.5||s.canh<-0.5,"CAN-H电平越限",`CAN-H=${s.canh.toFixed(2)}V，可能短路到电源/地或采集异常`,"link");
+  if(s.canl!=null)once("canl",s.canl>4.5||s.canl<-0.5,"CAN-L电平越限",`CAN-L=${s.canl.toFixed(2)}V，可能短路到电源/地或采集异常`,"link");
+  if(s.terminal!=null){let j=terminalJudge(s.terminal);if(j&&j.level!=="ok")once("terminal",true,"终端电阻异常",j.text,"link")}
+  if(s.cc1!=null||s.cc2!=null)S.series.cc.push({t:s.t,y1:s.cc1,y2:s.cc2});
+  if(s.cc1r!=null||s.cc2r!=null)S.series.ccr.push({t:s.t,y1:s.cc1r,y2:s.cc2r});
+  if(s.aux!=null)S.series.pwr.push({t:s.t,y:s.aux});
+  if(s.ins!=null)S.series.ins.push({t:s.t,y:s.ins});
+  if(s.hvil!=null)S.series.hvil.push({t:s.t,y:s.hvil});
+  if(s.canh!=null||s.canl!=null)S.series.bus.push({t:s.t,y1:s.canh,y2:s.canl});
+ });
+}
+function scanCustom(){
+ const insMin=+$("insMin").value,hMin=+$("hvilMin").value,hMax=+$("hvilMax").value;
+ customSignals.forEach(cs=>{
+  let insBad=false,hvBad=false;
+  cs.points.forEach(p=>{
+   if(!Number.isFinite(p.v))return;
+   if(cs.role==="ins"){
+    S.series.ins.push({t:p.t,y:p.v});S.insSrc.add("私有CAN");
+    const bad=p.v<insMin;
+    if(bad&&!insBad)addEvent(p.t,`私有CAN绝缘异常`,`${cs.name}=${p.v.toFixed(1)}${cs.unit||""}，低于阈值 ${insMin}kΩ（CAN ID ${cs.idTxt}）`,"bad","CUS|"+cs.name);
+    insBad=bad;
+   }else if(cs.role==="hvil"){
+    S.series.hvil.push({t:p.t,y:p.v});
+    const bad=p.v<hMin||p.v>hMax;
+    if(bad&&!hvBad)addEvent(p.t,`私有CAN互锁异常`,`${cs.name}=${p.v.toFixed(2)}${cs.unit||""}，正常参考 ${hMin}~${hMax}V（CAN ID ${cs.idTxt}）`,"bad","CUS|"+cs.name);
+    hvBad=bad;
+   }else{
+    S.series.custom.push({t:p.t,y:p.v,name:cs.name,unit:cs.unit});
+   }
+  });
+ });
+}
+function detectGaps(){
+ S.groups.forEach(g=>{if(g.times.length<4)return;let ds=g.gaps.slice().sort((a,b)=>a-b),med=ds[Math.floor(ds.length/2)];if(!med)return;let threshold=Math.max(med*10,2);g.gaps.forEach((gap,i)=>{if(gap>threshold){let t=g.times[i];addEvent(t,`${g.name}中断`,`${HEX(g.id)} 间隔 ${gap.toFixed(2)}s（周期约${(med*1000).toFixed(0)}ms）`,"timeout","GAP|"+g.id+"|"+i,t-gap)}})});
+}
+
+function stopTimeCmp(a,b){return (a.t-b.t)||((a.seq??0)-(b.seq??0))}
+function stopReason(x,side){
+ if(!x)return"";
+ let arr=side==="car"?[...(x.reach||[]),...(x.faults||[]),...(x.errors||[])]:[...(x.reasons||[]),...(x.faults||[]),...(x.errors||[])];
+ return arr.length?arr.join("、"):"原因位未置位";
+}
+function getStopSequence(){
+ const b=S.bst.slice().sort(stopTimeCmp)[0]||null,c=S.cst.slice().sort(stopTimeCmp)[0]||null;
+ if(!b&&!c)return null;
+ const name=side=>side==="car"?"BST（BMS/车端）":"CST（充电机/桩端）";
+ if(b&&c){
+  const carFirst=stopTimeCmp(b,c)<=0;
+  const first=carFirst?b:c,second=carFirst?c:b,fs=carFirst?"car":"pile",ss=carFirst?"pile":"car";
+  const delta=Math.abs(c.t-b.t)*1000;
+  const secondAck=second.cross===1,firstAck=first.cross===1;
+  let level,title,conclusion;
+  if(firstAck){
+   level="warn";
+   title=`当前日志最早${name(fs)}已带应答位，它更像应答帧而不是原始中止请求`;
+   conclusion=`${name(fs)} ${first.t.toFixed(3)}s 的“确认收到${ss==="car"?"BST":"CST"}”位为1，说明它在应答一帧更早的${ss==="car"?"BST":"CST"}；若该更早帧未出现在ASC中，应检查录制起点、通道过滤、丢帧或网关路由。仅按当前可见帧，不能把这一应答帧当作最初发起方。`;
+  }else if(secondAck){
+   level=fs;
+   title=`时序明确：${fs==="car"?"BMS/车端":"充电机/桩端"}先发起中止，${ss==="car"?"BST":"CST"}为应答`;
+   conclusion=`最早${name(fs)}出现在 ${first.t.toFixed(3)}s，${delta.toFixed(0)}ms 后 ${name(ss)}出现在 ${second.t.toFixed(3)}s，且后一帧“确认收到${fs==="car"?"BST":"CST"}”位为1。停止动作的首发方向按当前报文指向${fs==="car"?"BMS/车端":"充电机/桩端"}。`;
+  }else{
+   level=fs;
+   title=`按时间先后：${fs==="car"?"BMS/车端 BST":"充电机/桩端 CST"}更早发出中止帧`;
+   conclusion=`最早${name(fs)}为 ${first.t.toFixed(3)}s，${name(ss)}为 ${second.t.toFixed(3)}s，相差 ${delta.toFixed(0)}ms；后一帧未明确置应答位或应答位无法识别，因此按报文时间顺序将停止动作首发方向指向${fs==="car"?"车端":"桩端"}，同时结合故障位、超时和更早异常确认触发原因。`;
+  }
+  return {level,title,conclusion,b,c,first,second,fs,ss,delta,secondAck,firstAck};
+ }
+ const side=b?"car":"pile",x=b||c;
+ return {level:"link",title:`仅发现${name(side)}中止帧（另一侧无对应帧）`,conclusion:`${name(side)}出现在 ${x.t.toFixed(3)}s；当前日志未解析到另一侧对应中止帧，可能是对端未发送、录制不完整或报文被过滤。单侧中止不能直接定责，需结合通信活跃度判断。`,first:x,fs:side,b,c};
+}
+function renderStopSequence(){
+ const box=$("stopSeqBox"),q=getStopSequence();
+ if(!q){box.className="verdict unknown";box.innerHTML='<div class="title">BST/CST 首发时序</div><div>未发现 BST/CST 中止帧。</div>';return}
+ box.className="verdict "+(q.level==="warn"?"both":q.level);
+ const row=(label,x,side)=>x?`<div style="margin:8px 0"><span class="tag ${side==="car"?"car":"pile"}">${x.t.toFixed(3)}s</span><b>${label}</b><div class="hint" style="margin-top:4px">${stopReason(x,side)}；应答位：${x.cross===1?"已确认收到对方中止帧":x.cross===0?"未置位":"长度不足/未知"}</div></div>`:"";
+ box.innerHTML=`<div class="title">${q.title}</div><div class="reason">${q.conclusion}</div>
+ <div class="grid2" style="margin-top:10px">${row("最早 BST",q.b,"car")}${row("最早 CST",q.c,"pile")}</div>
+ <div class="footer" style="margin-bottom:0">这里判断的是“停止报文的首发/应答关系”；若更早存在绝缘、CC/A+、BSM、CEM/BEM 超时等事件，那些事件可能是触发停止的上游原因。</div>`;
+}
+
+/* ---------- 车端/桩端通信活跃度 ---------- */
+function sideActivity(){
+ const car={n:0,first:null,last:null},pile={n:0,first:null,last:null};
+ S.groups.forEach(g=>{
+  const s=g.dir==="car"?car:g.dir==="pile"?pile:null;if(!s||!g.times.length)return;
+  s.n+=g.count;s.first=s.first==null?g.times[0]:Math.min(s.first,g.times[0]);s.last=s.last==null?g.times.at(-1):Math.max(s.last,g.times.at(-1));
+ });
+ return {car,pile};
+}
+/* ---------- 绝缘证据 ---------- */
+function insEvidence(){
+ const insMin=Number($("insMin").value)||0;
+ const o={valueN:0,valueMin:null,valueMinT:null,valueBad:false,valueBadT:null,canPresent:false,canBad:false,canBadT:null,bstReason:false,point2:false,point2T:null,bad:false,badT:null};
+ S.series.ins.forEach(p=>{
+  if(!Number.isFinite(p.y))return;
+  o.valueN++;
+  if(o.valueMin==null||p.y<o.valueMin){o.valueMin=p.y;o.valueMinT=p.t}
+  if(p.y<insMin&&(!o.valueBad||p.t<o.valueBadT)){o.valueBad=true;o.valueBadT=p.t}
+ });
+ o.canPresent=S.insCan.present;
+ if(S.insCan.bad){o.canBad=true;o.canBadT=S.insCan.badT}
+ if(S.bstIns){o.bstReason=true;o.canPresent=true;o.canBad=true;if(o.canBadT==null||S.bstIns.t<o.canBadT)o.canBadT=S.bstIns.t}
+ if(S.point2){o.point2=true;o.point2T=S.point2.t}
+ o.bad=o.valueBad||o.canBad;
+ o.badT=o.valueBad?o.valueBadT:o.canBadT;
+ if(o.valueBad&&o.canBad&&o.canBadT!=null&&o.canBadT<o.valueBadT)o.badT=o.canBadT;
+ return o;
+}
+/* ---------- 互锁证据 ---------- */
+function hvilEvidence(){
+ const hMin=+$("hvilMin").value,hMax=+$("hvilMax").value;
+ const pts=S.series.hvil.filter(p=>Number.isFinite(p.y));
+ const o={n:pts.length,minV:null,minT:null,bad:false,badT:null,badV:null};
+ pts.forEach(p=>{
+  if(o.minV==null||p.y<o.minV){o.minV=p.y;o.minT=p.t}
+  const bad=p.y<hMin||p.y>hMax;
+  if(bad&&(!o.bad||p.t<o.badT)){o.bad=true;o.badT=p.t;o.badV=p.y}
+ });
+ return o;
+}
+/* ---------- 降级判责：谁先终止 / 谁无CAN信号 ---------- */
+function degradedRule(st,act){
+ const lines=[],tags=[];
+ const carSilent=act.car.n===0,pileSilent=act.pile.n===0;
+ if(carSilent&&pileSilent)return{cls:"unknown",title:"两侧都没有有效标准CAN报文",lines:["未解析到 GB/T 27930 车端或桩端报文，无法按协议判责。请检查录制通道、250kbit/s 波特率、CAN-H/CAN-L 接线、终端电阻和 ID 过滤。"],tags};
+ if(carSilent||pileSilent){
+  const silent=carSilent?"car":"pile",alive=carSilent?act.pile:act.car;
+  const sName=silent==="car"?"车端（BMS）":"桩端（充电机）",aName=silent==="car"?"桩端":"车端";
+  lines.push(`规则②：${aName}共 ${alive.n} 帧（${alive.first.toFixed(3)}~${alive.last.toFixed(3)}s），${sName} 为 0 帧，整个窗口没有任何 CAN 报文。`);
+  lines.push("按“无信号方优先”规则，责任方向先指向"+sName+"；但必须先排除：录制只接了单侧、通道接错、网关未路由、该侧未唤醒（A+/KL15/常电）、该侧 CAN 收发器或终端电阻故障、ID 过滤。");
+  if(st)lines.push(`中止时序参考：最早 ${st.fs==="car"?"BST":"CST"} @ ${st.first.t.toFixed(3)}s，另一侧没有对应帧，与“通信缺失方”一致。`);
+  return{cls:silent,title:`规则②：${sName}全程无 CAN 信号 → 通信缺失方优先`,lines,tags};
+ }
+ if(!st){
+  return{cls:"unknown",title:"两侧都有通信，但未捕获 BST/CST 中止帧",lines:["规则①无法直接落地：日志里没有终止帧。可能录制在中止前结束、CAN ID 被过滤，或中止由硬线（急停/CC/绝缘）先动作后双方直接停发。请延长录制窗口或同步采集硬线量。"],tags};
+ }
+ if(st.level==="warn"){
+  return{cls:"both",title:"两侧都有通信，但最早中止帧带应答位 → 首发方向证据不足",lines:[st.conclusion,"若更早的中止帧确实存在却未被录到，请从录制起点、通道过滤和网关路由三处排查；单凭当前帧不能锁定首发方。"],tags};
+ }
+ const fs=st.fs,delta=st.delta||0;
+ const lines2=[
+  `规则①：车端 ${act.car.n} 帧（${act.car.first.toFixed(3)}~${act.car.last.toFixed(3)}s），桩端 ${act.pile.n} 帧（${act.pile.first.toFixed(3)}~${act.pile.last.toFixed(3)}s），双方在同一时段都在发送，链路基本正常。`,
+  st.conclusion,
+  "这是概率责任：需再用中止原因位、绝缘/互锁实测、故障码与实车波形确认。"
+ ];
+ const quiet=Math.abs(act.pile.last-act.car.last);
+ if(quiet>3){
+  const side=act.car.last<act.pile.last?"车端":"桩端";
+  lines2.push(`注意：${side}最后一帧比另一侧早 ${quiet.toFixed(1)}s，存在中途静默，需查该侧供电、唤醒与 CAN 链路。`);
+ }
+ return{cls:fs,title:`规则①：两侧都有通信 → 谁先发终止谁优先（${fs==="car"?"车端 BST":"桩端 CST"} 先发）`,lines:lines2,tags};
+}
+/* ---------- 责任综合推定 ---------- */
+function responsibility(){
+ const act=sideActivity(),ins=insEvidence(),hv=hvilEvidence(),st=getStopSequence();
+ const stopT=st?st.first.t:null;
+ const cand=[];
+ if(ins.bad&&ins.badT!=null&&(stopT==null||ins.badT<=stopT+EPS))cand.push({k:"ins",t:ins.badT});
+ if(hv.bad&&hv.badT!=null&&(stopT==null||hv.badT<=stopT+EPS))cand.push({k:"hvil",t:hv.badT});
+ cand.sort((a,b)=>a.t-b.t);
+ if(cand.length&&cand[0].k==="ins"){
+  const lines=[];
+  let cls,title;
+  if(ins.bstReason){cls="car";title="绝缘异常 + BST 原因位含绝缘 → 车端（BMS/高压系统）优先";lines.push(`最早绝缘越限 ${ins.badT.toFixed(3)}s，BST 原因位含“绝缘故障”，说明 BMS 已按绝缘保护主动请求停止，属车端高压系统对地绝缘问题。`)}
+  else if(st&&st.fs==="pile"&&!st.firstAck){cls="pile";title="绝缘异常 + 桩端先中止、车端未报绝缘原因位 → 桩端绝缘检测方向优先";lines.push(`最早绝缘越限 ${ins.badT.toFixed(3)}s；CST 先于 BST（${st.first.t.toFixed(3)}s），车端未置绝缘原因位，应重点查桩端绝缘检测回路、枪线、枪口进水和桩内对地绝缘。`)}
+  else{cls="both";title="绝缘低于阈值，方向证据不足 → 按高压系统分段定责";lines.push(`最早绝缘越限 ${ins.badT.toFixed(3)}s。绝缘是整车对地参数，单看数值无法区分车端/桩端，必须分段隔离测量。`)}
+  lines.push("分段建议：断开高压维修开关、验电后，用绝缘电阻表（500V/1000V 档）分别测电池包正负极对地、电机/电控/DC-DC/空调加热、高压线束与接插件、充电插座及桩侧枪线；限值参考 GB/T 18384 系列与厂家标准。");
+  lines.push("注意湿态与温度修正：进水、凝露、冷却液渗漏会造成间歇性低绝缘，静置后复测更容易复现。");
+  return{cls,title,lines,act,ins,hv,st,kind:"ins"};
+ }
+ if(cand.length&&cand[0].k==="hvil"){
+  const lines=[
+   `最早互锁监测点电压越限：${hv.badT.toFixed(3)}s，实测 ${hv.badV.toFixed(2)}V（正常参考 ${$("hvilMin").value}~${$("hvilMax").value}V）。`,
+   "高压互锁是车辆自身的串联检测回路（高压部件盖板、接插件、维修开关），桩端没有互锁定义，因此互锁异常优先指向车端高压互锁回路。",
+   "排查顺序：读 VCU/BMS 互锁故障码 → 按分段法短接定位断点（逐段测监测点电压）→ 查接插件退针、锁扣未到位、线束磨破、维修开关未插到位；互锁断开时整车通常禁止上高压。",
+   "补充判断：若互锁跌落与解锁/拔枪动作同步、且发生在充电结束后，属正常操作顺序，不作为故障；只有充电中或上电过程中跌落才按互锁故障处理。"
+  ];
+  if(st)lines.push(`中止时序：最早 ${st.fs==="car"?"BST":"CST"} @ ${st.first.t.toFixed(3)}s，可作为互锁断开后的联动结果参考。`);
+  return{cls:"car",title:"互锁监测点电压异常 → 车端高压互锁回路优先",lines,act,ins,hv,st,kind:"hvil"};
+ }
+ const tos=S.events.filter(e=>e.type.startsWith("CEM")||e.type.startsWith("BEM")).sort((a,b)=>(a.estStart??a.t)-(b.estStart??b.t));
+ const firstTo=tos[0]||null,toT=firstTo?(firstTo.estStart??firstTo.t):null;
+ if(firstTo&&(stopT==null||toT<=stopT+EPS)){
+  const fromCEM=firstTo.type.startsWith("CEM");
+  const lines=[
+   `最早通信缺失：${firstTo.t.toFixed(3)}s ${firstTo.type.replace("：","")}（实际缺失可能从约 ${toT.toFixed(3)}s 开始），早于中止帧 ${stopT!=null?stopT.toFixed(3)+"s":"（无）"}。`,
+   fromCEM?"CEM 是桩端报告“没收到车端报文”，报告方不优先定责；缺失方向指向 BMS/车端或其通信链路。":"BEM 是车端报告“没收到桩端报文”，报告方不优先定责；缺失方向指向充电机或其通信链路。",
+   "规则①的前提是“两侧都在持续发送”，本片段已出现报文缺失，因此不能直接用“谁先终止”归责；应先排除该侧供电/唤醒、网关路由、终端电阻与收发器故障，再回到中止时序。"
+  ];
+  return{cls:"link",title:(fromCEM?"先出现 CEM（桩未收到车端报文）→ 缺失发送方 / 通信链路优先":"先出现 BEM（车未收到桩报文）→ 缺失发送方 / 通信链路优先"),lines,act,ins,hv,st,kind:"timeout"};
+ }
+ const deg=degradedRule(st,act);
+ const hasInsData=ins.valueN>0||ins.canPresent,hvData=hv.n>0;
+ deg.lines.unshift(hasInsData||hvData?"已获取的绝缘/互锁数据显示正常或未越限 → 排除该路径后，按“先终止方 / 无信号方”降级规则判定：":"未获得绝缘数值与互锁监测点电压（报文无、CSV无、手动无）→ 按“先终止方 / 无信号方”降级规则判定：");
+ return{cls:deg.cls,title:deg.title,lines:deg.lines,act,ins,hv,st,kind:"degraded"};
+}
+function renderEvidence(){
+ const r=responsibility(),act=r.act,ins=r.ins,hv=r.hv,st=r.st,insMin=+$("insMin").value;
+ const row=(k,tag,tagCls,txt)=>`<div>${k}</div><div><span class="tag ${tagCls}">${tag}</span>${txt}</div>`;
+ const rows=[];
+ rows.push(row("绝缘数值（kΩ）",ins.valueN?`有 ${ins.valueN} 点`:"无",ins.valueN?(ins.valueBad?"bad":"ok"):"warn",
+   ins.valueN?`来源：${[...S.insSrc].join(" + ")||"采样"}；最低 ${ins.valueMin.toFixed(1)} kΩ @ ${ins.valueMinT.toFixed(2)}s，阈值 ${insMin} kΩ ${ins.valueBad?'<span class="tag bad">低于阈值</span>':'<span class="tag ok">未越限</span>'}。`:
+   `国标 GB/T 27930 只给绝缘状态位、不给阻值；需 CSV/手动录入，或在下方“私有报文信号映射”里按 CAN ID 提取。`));
+ rows.push(row("绝缘状态位（BSM/BST）",ins.canPresent?"有":"无",ins.canPresent?(ins.canBad?"bad":"ok"):"warn",
+   ins.canPresent?`BSM 绝缘状态位${S.insCan.bad?"已报异常":"正常"}${S.insCan.badT!=null?` @ ${S.insCan.badT.toFixed(3)}s`:""}；BST 原因位${ins.bstReason?"含“绝缘故障”":"未含绝缘"}。`:
+   "未解析到 BSM 绝缘状态位或 BST 绝缘原因位（可能是录制片段不含 BSM/BST，或报文被过滤）。"));
+ rows.push(row("检测点2电压故障（BST原因位）",ins.point2?"有":"无",ins.point2?"bad":"ok",
+   ins.point2?`BST @ ${ins.point2T.toFixed(3)}s 报“监测点2电压”故障，说明 CC2/检测点2 采样回路异常，连接确认可能失真。`:"BST 原因位未报检测点2电压故障。"));
+ rows.push(row("互锁监测点电压",hv.n?`有 ${hv.n} 点`:"无",hv.n?(hv.bad?"bad":"ok"):"warn",
+   hv.n?`最低 ${hv.minV.toFixed(2)}V @ ${hv.minT.toFixed(2)}s，正常参考 ${$("hvilMin").value}~${$("hvilMax").value}V ${hv.bad?'<span class="tag bad">越限</span>':'<span class="tag ok">正常</span>'}。`:
+   "无互锁采样：国标报文不含互锁电压，需工装/万用表录入。互锁属车辆回路，无数据时不能指向车端。"));
+ rows.push(row("车端 CAN 活跃度",act.car.n?`${act.car.n} 帧`:"0 帧",act.car.n?"ok":"bad",
+   act.car.n?`时间窗 ${act.car.first.toFixed(3)}~${act.car.last.toFixed(3)}s。`:"整个窗口未收到任何车端（BMS）报文 → 触发规则②。"));
+ rows.push(row("桩端 CAN 活跃度",act.pile.n?`${act.pile.n} 帧`:"0 帧",act.pile.n?"ok":"bad",
+   act.pile.n?`时间窗 ${act.pile.first.toFixed(3)}~${act.pile.last.toFixed(3)}s。`:"整个窗口未收到任何桩端（充电机）报文 → 触发规则②。"));
+ const stopDetail = st?("最早 "+(st.fs==="car"?"BST":"CST")+" @ "+st.first.t.toFixed(3)+"s；"+(st.level==="warn"?"首帧带应答位，首发方向存疑。":"另一侧 "+(st.second?st.second.t.toFixed(3)+"s":"未出现")+"。")):"日志内没有 BST/CST，规则①无法落地。";
+ rows.push(row("中止首发",st?(st.fs==="car"?"BST 先":"CST 先"):"未捕获",st?(st.level==="warn"?"warn":st.level):"warn",stopDetail));
+ $("evidenceGrid").innerHTML=rows.join("");
+ const box=$("respBox");
+ box.className="verdict "+r.cls;
+ box.innerHTML=`<div class="title">${r.title}</div><div class="reason"><ul>${r.lines.map(x=>`<li>${x}</li>`).join("")}</ul></div>`;
+}
+
+function analyze(){
+ const evs=S.events.slice().sort((a,b)=>(a.estStart??a.t)-(b.estStart??b.t));
+ const analog=evs.find(e=>e.cls!=="ok"&&(e.type.includes("CC")||e.type.includes("A+")||e.type.includes("电源")||e.type.includes("绝缘")||e.type.includes("互锁")||e.type.includes("CAN")||e.type.includes("终端")));
+ const bsm=evs.find(e=>e.type==="BSM故障");
+ const timeouts=evs.filter(e=>e.type.startsWith("CEM")||e.type.startsWith("BEM"));
+ const firstTimeout=timeouts.slice().sort((a,b)=>(a.estStart??a.t)-(b.estStart??b.t))[0]||null;
+ const stopSeq=getStopSequence();
+ const firstStop=stopSeq?{t:stopSeq.first.t,type:stopSeq.fs==="car"?"BST":"CST"}:null;
+ const bsmBeforeStop=bsm && (!firstStop || bsm.t<=firstStop.t+EPS);
+ const resp=responsibility();
+ const candidates=[];
+ if(analog)candidates.push({k:"analog",t:analog.t});
+ if(bsmBeforeStop)candidates.push({k:"bsm",t:bsm.t});
+ if(firstTimeout)candidates.push({k:"timeout",t:firstTimeout.estStart??firstTimeout.t});
+ if(firstStop)candidates.push({k:"stop",t:firstStop.t});
+ candidates.sort((a,b)=>a.t-b.t);
+ const rootKind=candidates[0]?.k||(S.frames.length?"none":"wait");
+ let cls="unknown",title="未发现明确中止",lines=[];
+ if(rootKind==="analog"){
+  cls=analog.type.includes("互锁")?"car":analog.type.includes("绝缘")?"both":"link";title=`最早硬线/采样异常：${analog.type}`;
+  lines.push(`${analog.t.toFixed(3)}s：${analog.text}。后续握手、超时或中止报文可能是该信号异常后的结果。`);
+  if(analog.type.includes("CC"))lines.push("优先检查枪头/电子锁到位、CC1/CC2 线束、车辆与桩端分压电阻、接插件进水退针和 BMS/SECC 采样回路。");
+  if(analog.type.includes("A+")||analog.type.includes("电源"))lines.push("优先检查 A+/A- 输出、保险、接插件、桩端辅助电源使能和低压供电跌落；部分车辆可自供低压电，此时 A+ 无输出不一定是桩故障，需结合车型电路。");
+  if(analog.type.includes("绝缘"))lines.push("绝缘为整车对地参数：先看 BST 是否报绝缘原因位（车端 BMS 保护），再分段测量电池包/电驱/线束/枪线/桩侧，不能仅按数值归责。");
+  if(analog.type.includes("互锁"))lines.push("互锁是车辆自身串联检测回路，桩端没有互锁定义；互锁监测点电压异常优先查车端高压部件盖板、接插件、维修开关和线束。");
+  if(analog.type.includes("终端"))lines.push("断电测量 CAN-H/CAN-L 间电阻：两个 120Ω 终端并联约 60Ω；异常时检查终端电阻、CAN 线束、接插件和测量点。");
+  if(analog.type.includes("CAN"))lines.push("结合 CAN 错误帧、波形、终端电阻、收发器供电、接插件和地电位判断；低速采样值不能替代示波器波形。");
+ }else if(rootKind==="bsm"){
+  cls="car";title="BST 前已有 BSM 电池状态异常";lines.push(`${bsm.t.toFixed(3)}s：${bsm.text}。这是 BMS 保护中止的强相关前置条件。`);
+ }else if(rootKind==="timeout"){
+  const first=firstTimeout;
+  if(first.type.startsWith("CEM")){
+   cls="link";title="充电机报告未收到车端报文；报告方桩不优先定责，缺失发送方向指向 BMS/车端或通信链路";
+   lines.push(`${first.t.toFixed(3)}s CEM：${first.text}。实际缺失可能从约 ${(first.estStart??first.t).toFixed(3)}s 开始。`);
+   lines.push("若总线中其他 BMS 报文正常，重点查对应报文发送条件、BMS 状态和网关路由；若整车报文普遍缺失，查 BMS 供电、CAN 链路、终端和接收端。");
+  }else{
+   cls="link";title="BMS 报告未收到充电机报文；报告方车端不优先定责，缺失发送方向指向充电机或通信链路";
+   lines.push(`${first.t.toFixed(3)}s BEM：${first.text}。实际缺失可能从约 ${(first.estStart??first.t).toFixed(3)}s 开始。`);
+   lines.push("若其他充电机报文正常，重点查桩对应模块状态；若桩报文普遍缺失，查桩供电、CAN 链路、终端和 BMS 接收端。");
+  }
+  if(firstStop)lines.push(`随后 ${firstStop.t.toFixed(3)}s 出现 ${firstStop.type}，更可能是超时后的停止/应答动作，而不是最早根因。`);
+ }else if(rootKind==="stop"&&stopSeq){
+  cls=stopSeq.level==="warn"?"both":stopSeq.level;
+  title=stopSeq.title;
+  lines.push(stopSeq.conclusion);
+  if(stopSeq.fs==="pile"&&!stopSeq.firstAck)lines.push(`CST故障/原因位：${stopReason(stopSeq.first,"pile")}。`);
+  if(stopSeq.fs==="car"&&!stopSeq.firstAck)lines.push(`BST故障/原因位：${stopReason(stopSeq.first,"car")}。`);
+ }else if(S.frames.length){
+  title=resp&&resp.kind==="degraded"?resp.title:"日志中未发现 BST/CST/BEM/CEM 或模拟越限";
+  lines.push("日志内未发现标准中止/错误帧："+ (resp&&resp.kind==="degraded"?"已按证据矩阵降级判责，见下方“绝缘/互锁证据矩阵”。":"可能片段处于正常充电、录制未覆盖中止时刻、采集过滤了 ID，或硬线异常未通过 CSV/报文体现。"));
+ }else{title="等待可解析数据";lines.push("请上传标准 ASC 文件；如有同步模拟量，请上传 CSV。")}
+ if(stopSeq&&rootKind!=="stop")lines.push("BST/CST中止时序："+stopSeq.conclusion);
+ if(resp&&resp.kind!=="degraded")lines.push("绝缘/互锁综合推定："+resp.title+"（详见下方证据矩阵）");
+ return{cls,title,lines,evs};
+}
+
+function render(){
+ $("frameCount").textContent=S.frames.length;$("sampleCount").textContent=S.samples.length;
+ $("timeRange").textContent=S.first==null?"--":`${S.first.toFixed(3)} ~ ${S.last.toFixed(3)}s`;$("phase").textContent=S.phase;
+ ["stConnect","stPower","stIns","stHand","stCfg","stCharge","stEnd"].forEach(id=>$(id).className="step");
+ let map={"握手":"stHand","参数配置":"stCfg","充电":"stCharge","错误/超时":"stCharge","结束":"stEnd"};if(S.phase==="握手")$("stConnect").className="step done";if(S.phase!=="未识别")$("stPower").className="step done";if(map[S.phase])$(map[S.phase]).className="step active";
+ const a=analyze();$("verdict").className="verdict "+a.cls;$("verdict").innerHTML=`<div class="title">${a.title}</div><div class="reason"><ul>${[...new Set(a.lines)].map(x=>`<li>${x}</li>`).join("")}</ul></div>`;
+ renderStopSequence();renderEvidence();renderSides();renderTimeline(a.evs);renderGroups();renderRows();renderManual();drawAll();
+ $("signalSupport").innerHTML=[
+  ["CC1","桩侧连接确认；完全连接参考检测点1 U1d=4V（3.2~4.8V）"],
+  ["CC2","车侧连接确认；连接后参考检测点2 U2b=6V（5.2~6.8V），未连接约12V"],
+  ["A+/A-","桩提供的低压辅助电源；老方案常见12V，具体以桩车规格为准"],
+  ["S+/S-","CAN-H/CAN-L，250kbit/s，两端常见各120Ω终端"],
+  ["PE","保护接地，也是连接确认回路参考地之一"],
+  ["绝缘","CSV/手动/私有CAN 提供阻值；国标报文只有 BSM 绝缘状态位与 BST 绝缘原因位"],
+  ["互锁","车辆高压互锁监测点电压，需工装/万用表采样；异常优先指向车端"],
+  ["就绪/允许","BRO、CRO、CCS 允许充电位自动解析并进曲线"],
+  ["中止/错误","BST/CST/BEM/CEM 自动解析，并识别 ASC 错误帧/报文停发"]
+ ].map(x=>`<p><span class="tag ok">${x[0]}</span>${x[1]}</p>`).join("");
+}
+function renderSides(){
+ const car=[...S.bsmFaults.slice(-4).reverse().map(x=>`<div><span class="tag bad">${x.t.toFixed(3)}s BSM</span>${x.text}</div>`),...S.bem.slice(-5).reverse().map(x=>`<div><span class="tag timeout">${x.t.toFixed(3)}s BEM</span>未收到 ${x.item}</div>`),...S.bst.slice(-5).reverse().map(x=>`<div><span class="tag car">${x.t.toFixed(3)}s BST</span>${x.text}</div>`)];
+ const pile=[...S.cem.slice(-5).reverse().map(x=>`<div><span class="tag timeout">${x.t.toFixed(3)}s CEM</span>未收到 ${x.item}</div>`),...S.cst.slice(-5).reverse().map(x=>`<div><span class="tag pile">${x.t.toFixed(3)}s CST</span>${x.text}</div>`)];
+ $("carList").innerHTML=car.length?car.map(x=>`<div style="margin-bottom:10px">${x}</div>`).join(""):'<div class="empty">暂无</div>';
+ $("pileList").innerHTML=pile.length?pile.map(x=>`<div style="margin-bottom:10px">${x}</div>`).join(""):'<div class="empty">暂无</div>';
+}
+function mergedEvents(){
+ const m=new Map();S.events.forEach(e=>{if(!m.has(e.key))m.set(e.key,{...e,last:e.t,count:0});let x=m.get(e.key);x.last=e.t;x.count++});return[...m.values()].sort((a,b)=>b.last-a.last).slice(0,250)
+}
+function renderTimeline(){let a=mergedEvents();$("timeline").innerHTML=a.length?a.map(e=>`<div class="event"><span class="time">${e.t.toFixed(3)}s${e.count>1?` ×${e.count}`:""}</span><span class="tag ${e.cls}">${e.type}</span><span>${e.text}</span></div>`).join(""):'<div class="empty">暂无事件</div>'}
+function renderGroups(){
+ $("idTable").innerHTML=[...S.groups.values()].sort((a,b)=>b.count-a.count).map(g=>{let med=g.gaps.length?g.gaps.slice().sort((x,y)=>x-y)[Math.floor(g.gaps.length/2)]:0,mx=g.gaps.length?Math.max(...g.gaps):0;return`<tr><td class="mono">${HEX(g.id)}</td><td>${g.dir==="car"?'<span class="tag car">车</span>':g.dir==="pile"?'<span class="tag pile">桩</span>':g.dir==="both"?'<span class="tag timeout">TP</span>':'其他'}</td><td class="mono">${HEX(g.pg)}</td><td>${g.name}</td><td>${g.count}</td><td>${med?(med*1000).toFixed(0)+"ms":"--"}</td><td>${mx?mx.toFixed(2)+"s":"--"}</td><td class="mono">${hex(g.last)}</td><td>${g.summary}</td></tr>`}).join("")
+}
+function renderRows(){let r=S.rows.slice(-400).reverse();$("msgTable").innerHTML=r.length?r.map(x=>`<tr><td class="mono">${x.t.toFixed(3)}</td><td class="mono">${x.id}</td><td>${x.name}</td><td class="mono">${x.data}</td><td>${x.text}</td></tr>`).join(""):'<tr><td colspan="5" class="empty">暂无关键报文</td></tr>'}
+function renderManual(){
+ const rows=S.manual.slice().sort((a,b)=>a.t-b.t).reverse();
+ $("measureTable").innerHTML=rows.length?rows.map(x=>`<tr><td class="mono">${x.t.toFixed(2)}</td><td>${f1(x.cc1)}</td><td>${f1(x.cc2)}</td><td>${f1(x.aux)}</td><td>${x.hvil==null?"--":x.hvil.toFixed(2)}</td><td>${f1(x.ins)}</td><td>${x.canh==null?"--":f1(x.canh)+" / "+f1(x.canl)}</td><td>${x.terminal==null?"--":x.terminal.toFixed(1)}</td><td>${x.note||""}</td></tr>`).join(""):'<tr><td colspan="9" class="empty">暂无手动测量记录</td></tr>';
+ const last=S.manual.filter(x=>x.terminal!=null).at(-1);
+ if(last){let j=terminalJudge(last.terminal);$("terminalVerdict").innerHTML=j?`<span class="tag ${j.level==="ok"?"ok":j.level==="warn"?"warn":"bad"}">终端电阻判读</span>${j.text}`:"";}
+}
+function renderCustom(){
+ const box=$("csList");
+ if(!customSignals.length){box.innerHTML="尚未配置自定义信号。例：绝缘值 2 字节小端、系数 1、偏移 0，单位 kΩ。";return}
+ box.innerHTML=customSignals.map((cs,i)=>{
+  const role=cs.role==="ins"?"绝缘kΩ":cs.role==="hvil"?"互锁V":"其他";
+  return `<div style="padding:4px 0"><span class="tag ok">${CS_ESC(cs.name)}</span><span class="mono">0x${cs.idTxt}</span> 起始字节${cs.start}·${cs.len}字节·${cs.be?"大端":"小端"}·×${cs.factor}${cs.offset?"+"+cs.offset:""} ${cs.unit} ｜ 用途：${role} ｜ 命中 ${cs.points.length} 帧 <button class="secondary" style="padding:2px 8px;margin-left:6px" data-cs="${i}">删除</button></div>`;
+ }).join("");
+ box.querySelectorAll("button[data-cs]").forEach(b=>{b.onclick=()=>{customSignals.splice(+b.dataset.cs,1);if(ascText)analyzeAll();else{renderCustom();render()}}});
+}
+function CS_ESC(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+function chart(id,series,opt={}){
+ const cv=$(id),ctx=cv.getContext("2d"),dpr=window.devicePixelRatio||1,W=cv.clientWidth||460,H=230;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ const L=52,R=14,T=28,B=32,pw=W-L-R,ph=H-T-B;ctx.fillStyle="#0d172b";ctx.fillRect(0,0,W,H);
+ let pts=series.flatMap(s=>s.points.map(p=>({t:p.t,y:p[s.y]}))).filter(p=>Number.isFinite(p.y));
+ if(S.first==null||!pts.length){ctx.fillStyle="#71839e";ctx.textAlign="center";ctx.font="13px Microsoft YaHei";ctx.fillText("暂无数据",W/2,H/2);return}
+ let t0=S.first,t1=S.last===S.first?S.first+1:S.last,ymin,ymax;
+ if(opt.min!=null&&opt.max!=null){ymin=opt.min;ymax=opt.max}else{ymin=Math.min(...pts.map(p=>p.y));ymax=Math.max(...pts.map(p=>p.y));if(opt.zero){ymin=Math.min(ymin,0);ymax=Math.max(ymax,0)}if(ymin===ymax){ymin--;ymax++}let pad=(ymax-ymin)*.12;ymin-=pad;ymax+=pad}
+ const X=t=>L+(t-t0)/(t1-t0)*pw,Y=y=>T+(ymax-y)/(ymax-ymin)*ph;ctx.font="11px Consolas";
+ for(let i=0;i<=5;i++){let y=ymin+(ymax-ymin)*i/5,yy=Y(y);ctx.strokeStyle="#22314d";ctx.beginPath();ctx.moveTo(L,yy);ctx.lineTo(W-R,yy);ctx.stroke();ctx.fillStyle="#8ea2c0";ctx.textAlign="right";ctx.fillText(y.toFixed(opt.dec??1),L-6,yy+4)}
+ for(let i=0;i<=5;i++){let t=t0+(t1-t0)*i/5;ctx.textAlign="center";ctx.fillText(t.toFixed(1),X(t),H-10)}
+ [...new Map(S.events.map(e=>[e.key,e])).values()].forEach(e=>{if(e.cls==="ok"||e.t<t0||e.t>t1)return;let c=/BST/.test(e.type)?"#fbbf24":/CST/.test(e.type)?"#fb7185":/CEM|BEM/.test(e.type)?"#60a5fa":/绝缘|互锁/.test(e.type)?"#fb7185":"#a78bfa";ctx.strokeStyle=c+"77";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(X(e.t),T);ctx.lineTo(X(e.t),T+ph);ctx.stroke();ctx.setLineDash([])});
+ series.forEach(s=>{if(!s.points.length)return;ctx.strokeStyle=s.color;ctx.lineWidth=2;ctx.beginPath();let started=false,prev=null;s.points.forEach(p=>{if(!Number.isFinite(p[s.y]))return;let x=X(p.t),y=Y(p[s.y]);if(!started){ctx.moveTo(x,y);started=true}else if(opt.step){ctx.lineTo(x,prev.y);ctx.lineTo(x,y)}else ctx.lineTo(x,y);prev={x,y}});ctx.stroke()});
+ let lx=L+8;ctx.font="11px Microsoft YaHei";series.forEach(s=>{ctx.fillStyle=s.color;ctx.fillRect(lx,9,14,3);ctx.fillText(s.name,lx+18,13);lx+=ctx.measureText(s.name).width+42})
+}
+function drawAll(){
+ chart("chartV",[{name:"BCL",color:"#60a5fa",y:"v",points:S.series.bcl},{name:"CCS",color:"#fb7185",y:"v",points:S.series.ccs},{name:"BCS",color:"#34d399",y:"v",points:S.series.bcs}],{dec:0});
+ chart("chartI",[{name:"BCL",color:"#60a5fa",y:"a",points:S.series.bcl},{name:"CCS",color:"#fb7185",y:"a",points:S.series.ccs},{name:"BCS",color:"#34d399",y:"a",points:S.series.bcs}],{zero:true,dec:0});
+ chart("chartSOC",[{name:"SOC",color:"#a78bfa",y:"soc",points:S.series.bcs}],{min:0,max:100,dec:0});
+ chart("chartT",[{name:"最高",color:"#fb7185",y:"hi",points:S.series.bsm},{name:"最低",color:"#60a5fa",y:"lo",points:S.series.bsm}],{dec:0});
+ chart("chartReady",[{name:"BRO车就绪",color:"#60a5fa",y:"y",points:S.series.bro},{name:"CRO桩就绪",color:"#fb7185",y:"y",points:S.series.cro},{name:"CCS允许充电",color:"#34d399",y:"y",points:S.series.allow}],{min:-.2,max:1.2,dec:0,step:true});
+ chart("chartInsState",[{name:"绝缘状态",color:"#fb7185",y:"y",points:S.series.insState}],{min:-.3,max:2.3,dec:0,step:true});
+ chart("chartCC",[{name:"CC1",color:"#fbbf24",y:"y1",points:S.series.cc},{name:"CC2",color:"#34d399",y:"y2",points:S.series.cc}],{dec:1});
+ chart("chartCCR",[{name:"CC1电阻",color:"#fbbf24",y:"y1",points:S.series.ccr},{name:"CC2电阻",color:"#34d399",y:"y2",points:S.series.ccr}],{dec:0});
+ chart("chartPwr",[{name:"A+",color:"#34d399",y:"y",points:S.series.pwr}],{dec:1});
+ chart("chartIns",[{name:"绝缘",color:"#fb7185",y:"y",points:S.series.ins}],{dec:0});
+ chart("chartHvil",[{name:"互锁监测点",color:"#22d3ee",y:"y",points:S.series.hvil}],{dec:2});
+ chart("chartBus",[{name:"CAN-H",color:"#60a5fa",y:"y1",points:S.series.bus},{name:"CAN-L",color:"#a78bfa",y:"y2",points:S.series.bus}],{dec:2});
+ const cusNames=[...new Set(S.series.custom.map(p=>p.name))];
+ chart("chartCustom",cusNames.map((n,i)=>({name:n,color:CUSTOM_PALETTE[i%CUSTOM_PALETTE.length],y:"y",points:S.series.custom.filter(p=>p.name===n)})),{dec:2});
+}
+function resetUI(){manualEntries=[];Object.assign(S,resetState());customSignals.forEach(cs=>cs.points=[]);["bclV","bclI","ccsV","ccsI","bcsV","bcsI"].forEach(id=>$(id).textContent="--");$("bclMode").textContent="--";$("ccsP").textContent="-- kW";$("soc").textContent="SOC --%";$("fileInfo").textContent="";render();renderCustom()}
+function manualEvent(x){
+ const parts=[];
+ if(x.cc1!=null)parts.push(`CC1=${x.cc1.toFixed(2)}V`);
+ if(x.cc2!=null)parts.push(`CC2=${x.cc2.toFixed(2)}V`);
+ if(x.aux!=null)parts.push(`A+=${x.aux.toFixed(2)}V`);
+ if(x.hvil!=null)parts.push(`互锁=${x.hvil.toFixed(2)}V`);
+ if(x.ins!=null)parts.push(`绝缘=${x.ins.toFixed(0)}kΩ`);
+ if(x.canh!=null||x.canl!=null)parts.push(`CAN-H/L=${f1(x.canh)}/${f1(x.canl)}V`);
+ if(x.terminal!=null)parts.push((terminalJudge(x.terminal)||{text:`终端${x.terminal}Ω`}).text);
+ if(x.note)parts.push(x.note);
+ addEvent(x.t,"手动测量",parts.join("；"),"link","MANUAL|"+x.t+"|"+parts.join("|"));
+ if(x.ins!=null){S.insSrc.add("手动");S.series.ins.push({t:x.t,y:x.ins});if(x.ins<+$("insMin").value)addEvent(x.t,"绝缘异常（手动）",`手动录入绝缘=${x.ins.toFixed(0)}kΩ，低于阈值 ${$("insMin").value}kΩ`,"bad","MANINS")}
+ if(x.hvil!=null){S.series.hvil.push({t:x.t,y:x.hvil});if(x.hvil<+$("hvilMin").value||x.hvil>+$("hvilMax").value)addEvent(x.t,"互锁监测点电压异常（手动）",`手动录入互锁=${x.hvil.toFixed(2)}V，正常参考 ${$("hvilMin").value}~${$("hvilMax").value}V`,"bad","MANHVIL")}
+ if(x.cc1!=null||x.cc2!=null)S.series.cc.push({t:x.t,y1:x.cc1,y2:x.cc2});
+ if(x.cc1r!=null||x.cc2r!=null)S.series.ccr.push({t:x.t,y1:x.cc1r,y2:x.cc2r});
+ if(x.aux!=null)S.series.pwr.push({t:x.t,y:x.aux});
+ if(x.canh!=null||x.canl!=null)S.series.bus.push({t:x.t,y1:x.canh,y2:x.canl});
+}
+function addManualFromForm(){
+ const num=id=>{let v=$(id).value.trim();return v===""?null:Number(v)};
+ let t=num("mT");if(t==null)t=S.last??0;
+ const x={t,cc1:num("mCC1"),cc2:num("mCC2"),cc1r:null,cc2r:null,aux:num("mA"),hvil:num("mHvil"),ins:num("mIns"),canh:num("mCH"),canl:num("mCL"),terminal:num("mR"),note:$("mNote").value.trim()};
+ if([x.cc1,x.cc2,x.aux,x.hvil,x.ins,x.canh,x.canl,x.terminal].every(v=>v==null)&&!x.note){alert("请至少填写一个测量值或备注");return}
+ manualEntries.push(x);S.manual.push(x);manualEvent(x);S.first=S.first==null?t:Math.min(S.first,t);S.last=S.last==null?t:Math.max(S.last,t);
+ ["mT","mCC1","mCC2","mA","mHvil","mIns","mCH","mCL","mR","mNote"].forEach(id=>$(id).value="");
+ render();
+}
+function analyzeAll(){
+ Object.assign(S,resetState());S.manual=manualEntries.slice();customSignals.forEach(cs=>cs.points=[]);
+ if(ascText)parseAsc(ascText);
+ if(csvText)parseCSV(csvText);
+ manualEntries.forEach(manualEvent);
+ if(S.manual.length){let ts=S.manual.map(x=>x.t);S.first=S.first==null?Math.min(...ts):Math.min(S.first,...ts);S.last=S.last==null?Math.max(...ts):Math.max(S.last,...ts)}
+ render();renderCustom();
+}
+$("ascFile").onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader;r.onload=()=>{ascText=r.result;analyzeAll()};r.readAsText(f)};
+$("csvFile").onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader;r.onload=()=>{csvText=r.result;analyzeAll()};r.readAsText(f)};
+$("runBtn").onclick=analyzeAll;$("addMeasureBtn").onclick=addManualFromForm;
+$("clearBtn").onclick=()=>{ascText=csvText="";$("ascFile").value="";$("csvFile").value="";resetUI()};
+$("templateBtn").onclick=()=>{const blob=new Blob(["\ufefftime,cc1,cc2,cc1r,cc2r,aux,insulation,hvil,canh,canl,terminal,note\n0,12.0,12.0,,,0,,2.7,2.3,,待机未插枪\n1,4.1,6.0,1000,1000,12.2,180,5.0,2.7,2.3,,完全连接\n"],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="直流快充模拟量模板.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$("demoBtn").onclick=()=>{ascText=DEMO_ASC;csvText=DEMO_CSV;analyzeAll()};
+$("csAdd").onclick=()=>{
+ const name=($("csName").value||"").trim()||("信号"+(customSignals.length+1));
+ const idTxt=$("csId").value.trim().replace(/^0x/i,"").replace(/x$/i,"");
+ if(!/^[0-9a-fA-F]{3,8}$/.test(idTxt)){alert("请输入 3~8 位十六进制 CAN ID，例如 18FF50F4");return}
+ const cs={name,id:parseInt(idTxt,16),idTxt:idTxt.toUpperCase(),start:Math.max(1,+$("csStart").value||1),len:+$("csLen").value,be:$("csOrder").value==="be",factor:Number($("csFactor").value)||1,offset:Number($("csOffset").value)||0,unit:$("csUnit").value.trim(),role:$("csRole").value,points:[]};
+ customSignals.push(cs);
+ ["csName","csId"].forEach(id=>$(id).value="");
+ if(ascText)analyzeAll();else{renderCustom();render()}
+};
+$("csClear").onclick=()=>{customSignals=[];if(ascText)analyzeAll();else{renderCustom();render()}};
+window.addEventListener("resize",()=>clearTimeout(window.__ct)||(window.__ct=setTimeout(drawAll,150)));
+const DEMO_CSV=`time,cc1,cc2,cc1r,cc2r,aux,insulation,hvil,canh,canl
+0,4.1,6.0,1000,1000,12.3,180,5.0,2.7,2.3
+1,4.1,6.0,1000,1000,12.25,180,5.0,2.7,2.3
+55.1,4.0,6.0,1000,1000,12.2,175,5.0,2.7,2.3
+55.2,4.0,6.0,1000,1000,12.2,175,5.0,2.7,2.3`;
+const DEMO_ASC=`0.000000 1 181056f4x Rx d 5 50 10 d8 0e 02
+22.134300 1 1812f456x Rx d 7 09 0e 9d 0f 00 00 01
+22.163300 1 181356f4x Rx d 7 16 44 00 42 17 00 d0
+55.200000 1 1c1ff456x Rx d 4 01 00 00 00
+55.736000 1 101af456x Rx d 4 10 00 04 00
+55.746000 1 101af456x Rx d 4 10 00 04 00
+55.756000 1 101956f4x Rx d 4 40 00 00 f0
+55.806000 1 181c56f4x Rx d 7 35 78 01 79 01 42 44
+55.900000 1 181df456x Rx d 8 00 00 01 00 ff ff ff ff`;
+render();renderCustom();
+</script>
+</body>
+</html>
