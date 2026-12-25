@@ -2,17 +2,27 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>绿修技研™ | 新能源维修工具箱</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>绿修技研™ | 新能源维修工具箱 · 充电判责/绝缘/互锁/NTC/压差</title>
+    <meta name="description" content="免费新能源维修工具：充电中断判责（绝缘、互锁、BST/CST 首发时序）、绝缘电阻判定、NTC 阻值速查、电芯压差、直流快充与交流慢充排故 SOP。报文本地解析不上传。">
+    <meta name="keywords" content="新能源维修,充电中断判责,绝缘电阻,高压互锁,直流快充,交流慢充,NTC,电芯压差,绿修技研">
+    <link rel="canonical" href="https://lvxiutech.com/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="绿修技研">
+    <meta property="og:title" content="绿修技研™ 新能源维修工具箱">
+    <meta property="og:description" content="充电判责、绝缘、互锁、NTC、压差与排故 SOP，手机直接用，数据不上传。">
+    <meta property="og:url" content="https://lvxiutech.com/">
+    <meta name="theme-color" content="#1e6bb8">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body { font-family: system-ui, -apple-system, sans-serif; background: #f5f7fa; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 16px; color: #1e2a3a; }
         .container { max-width: 600px; width: 100%; background: #ffffff; border-radius: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); padding: 30px 20px; margin-bottom: 20px; }
-        
-        .header { text-align: center; margin-bottom: 30px; }
+
+        .header { text-align: center; margin-bottom: 26px; }
         .header h1 { font-size: 1.8rem; color: #0b2b4e; font-weight: 800; margin-bottom: 8px; }
         .header p { font-size: 1rem; color: #5e7a99; }
-        
+        .header .tiny { font-size: 0.8rem; color: #94a3b8; margin-top: 8px; }
+
         /* 版块标题 */
         .section-title { font-size: 1.2rem; font-weight: 800; color: #1e6bb8; margin: 25px 0 15px 5px; display: flex; align-items: center; }
         .section-title::before { content: ''; display: inline-block; width: 6px; height: 18px; background: #1e6bb8; border-radius: 3px; margin-right: 10px; }
@@ -23,22 +33,45 @@
         .tool-icon { width: 50px; height: 50px; background: #1e6bb8; border-radius: 14px; display: flex; justify-content: center; align-items: center; font-size: 1.5rem; color: white; margin-right: 16px; flex-shrink: 0; }
         .tool-info h2 { font-size: 1.25rem; font-weight: 700; color: #0b2b4e; margin-bottom: 4px; }
         .tool-info p { font-size: 0.9rem; color: #6986a3; }
-        
+
+        /* 主推卡片：充电判责 */
+        .tool-card.featured { background: #f2f8ff; border: 2px solid #1e6bb8; padding: 22px 20px; }
+        .tool-card.featured .tool-icon { background: #0b2b4e; width: 54px; height: 54px; font-size: 1.6rem; }
+        .tool-card.featured h2 { font-size: 1.32rem; }
+        .tool-card.featured p { color: #3f6d9c; }
+        .badge { display: inline-block; font-size: 0.68rem; font-weight: 700; color: #fff; background: #e74c3c; border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: middle; }
+        .mini-tags { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+        .mini-tags span { font-size: 0.72rem; color: #1e6bb8; background: #e8f2ff; border-radius: 999px; padding: 2px 8px; }
+
         /* 智囊卡片 (排故引导) - 用不同颜色区分 */
         .guide-card { background: #fffaf0; border: 1px solid #f5e1b8; border-radius: 20px; padding: 20px; margin-bottom: 16px; display: flex; align-items: center; text-decoration: none; color: inherit; transition: transform 0.1s; }
         .guide-card:active { transform: scale(0.98); background: #fff4d2; }
         .guide-icon { width: 50px; height: 50px; background: #e67e22; border-radius: 14px; display: flex; justify-content: center; align-items: center; font-size: 1.5rem; color: white; margin-right: 16px; flex-shrink: 0; }
         .guide-info h2 { font-size: 1.25rem; font-weight: 700; color: #7a3c00; margin-bottom: 4px; }
         .guide-info p { font-size: 0.9rem; color: #a36b2b; }
+        .guide-card.disabled { opacity: 0.5; pointer-events: none; }
+        .guide-card.disabled .guide-icon { background: #94a3b8; }
+
+        /* 课程 / 工装 */
+        .offer { background: #f9fcff; border: 1px solid #e2eaf2; border-radius: 20px; padding: 18px; margin-bottom: 14px; }
+        .offer h3 { font-size: 1.1rem; color: #0b2b4e; margin-bottom: 6px; }
+        .offer p { font-size: 0.88rem; color: #6986a3; line-height: 1.6; }
+        .offer .price { font-size: 1.5rem; font-weight: 800; color: #0b2b4e; margin: 10px 0 6px; }
+        .offer .price small { font-size: 0.8rem; font-weight: 400; color: #94a3b8; margin-left: 6px; }
+        .offer ul { list-style: none; margin-top: 8px; }
+        .offer li { font-size: 0.86rem; color: #3b4e62; padding-left: 18px; position: relative; line-height: 1.8; }
+        .offer li::before { content: '✓'; position: absolute; left: 0; color: #2ecc71; font-weight: 700; }
 
         /* 引流区 */
-        .qr-section { display: flex; flex-direction: column; align-items: center; background: #f8fafc; padding: 20px; border-radius: 20px; margin-top: 30px; border: 1px solid #e2eaf2; }
+        .qr-section { display: flex; flex-direction: column; align-items: center; background: #f8fafc; padding: 20px; border-radius: 20px; margin-top: 26px; border: 1px solid #e2eaf2; }
         .qr-tips { font-size: 1rem; color: #1e6bb8; font-weight: 800; margin-bottom: 10px; text-align: center; }
         .qr-image { width: 160px; height: 160px; background: #eef2f6; border-radius: 16px; border: 2px dashed #cbd5e1; overflow: hidden; }
         .qr-image img { width: 100%; height: 100%; object-fit: contain; }
         .qr-caption { font-size: 0.9rem; color: #3b4e62; margin-top: 12px; font-weight: 500; text-align: center; line-height: 1.5; }
-        
+
+        .disclaimer { font-size: 0.78rem; color: #94a3b8; line-height: 1.7; margin-top: 22px; padding-top: 14px; border-top: 1px solid #eef2f6; }
         .footer { text-align: center; font-size: 0.85rem; color: #94a3b8; margin-top: 10px; }
+        .footer a { color: #94a3b8; text-decoration: none; }
     </style>
 </head>
 <body>
@@ -46,7 +79,22 @@
         <div class="header">
             <h1>绿修技研™ 工具箱</h1>
             <p>专为新能源维修师傅打造</p>
+            <div class="tiny">手机直接打开，工具全免费 · 报文与测量数据不上传</div>
         </div>
+
+        <!-- 主推：充电判责 -->
+        <div class="section-title">充电判责</div>
+
+        <a href="tools/charge-fault.html" class="tool-card featured">
+            <div class="tool-icon">🔎</div>
+            <div class="tool-info">
+                <h2>充电中断判责<span class="badge">新</span></h2>
+                <p>上传 ASC 报文，直接给出“谁先终止、偏车还是偏桩”</p>
+                <div class="mini-tags">
+                    <span>绝缘</span><span>互锁</span><span>BST/CST</span><span>本地解析</span>
+                </div>
+            </div>
+        </a>
 
         <!-- 第一部分：车间快算工具 -->
         <div class="section-title">车间快算工具</div>
@@ -85,14 +133,14 @@
                 <p>CC1/CC2信号、CAN线、预充时序速查</p>
             </div>
         </a>
-                <a href="guide-power.html" class="guide-card">
+        <a href="guide-power.html" class="guide-card">
             <div class="guide-icon">🔑</div>
             <div class="guide-info">
                 <h2>高压不上电排查</h2>
                 <p>READY不亮、互锁、预充失败SOP</p>
             </div>
         </a>
-                <a href="guide-ac.html" class="guide-card">
+        <a href="guide-ac.html" class="guide-card">
             <div class="guide-icon">🔋</div>
             <div class="guide-info">
                 <h2>交流慢充故障排查</h2>
@@ -101,24 +149,63 @@
         </a>
 
         <!-- 预留：CAN总线故障排查 -->
-        <div class="guide-card" style="opacity: 0.5; pointer-events: none;">
-            <div class="guide-icon" style="background: #94a3b8;">🔑</div>
+        <div class="guide-card disabled">
+            <div class="guide-icon">🔑</div>
             <div class="guide-info">
                 <h2>CAN总线故障排查</h2>
                 <p>即将上线，敬请期待...</p>
             </div>
         </div>
 
+        <!-- 课程与工装 -->
+        <div class="section-title">课程与工装</div>
+
+        <div class="offer">
+            <h3>高压三件套合集</h3>
+            <div class="price">¥69<small>高压互锁 · 高压绝缘 · 高压预充</small></div>
+            <ul>
+                <li>互锁回路分段测量与故障定位</li>
+                <li>绝缘故障分段隔离与复测方法</li>
+                <li>预充回路原理、波形与常见失效</li>
+            </ul>
+        </div>
+
+        <div class="offer">
+            <h3>绿修技研 CAN 采集工装</h3>
+            <p>ESP32 方案，多场景录制与 1:1 回放，V2.0 电路优化版在验证中；目标是把“录—传—判—出报告”做成一条线。</p>
+            <ul>
+                <li>录制 ASC，直接拖进网页判责</li>
+                <li>预留模拟通道：CC1/CC2、A+、绝缘、互锁</li>
+                <li>支持私有帧映射，绝缘值也能进曲线</li>
+            </ul>
+        </div>
+
         <!-- 引流区 -->
         <div class="qr-section">
-            <div class="qr-tips">💡 需要维修资料或技术咨询？</div>
+            <div class="qr-tips">💡 需要课程、工装或技术咨询？</div>
             <div class="qr-image">
-                <img src="img/wechat-qr.jpg" alt="微信二维码">
+                <img src="img/wechat-qr.jpg" alt="绿修技研微信二维码" loading="lazy" onerror="this.style.display='none'">
             </div>
-            <div class="qr-caption">保存二维码，打开微信扫一扫<br>添加“绿修技研”获取帮助</div>
+            <div class="qr-caption">保存二维码，打开微信扫一扫<br>添加“绿修技研”，备注：工具 / 课程 / 工装</div>
+        </div>
+
+        <div class="disclaimer">
+            免责声明：本工具箱为维修教学与辅助诊断用途。判责结论基于报文与时序的概率推定，最终结论需结合实车测量、故障码与厂家维修手册确认；绝缘、互锁等高压作业请先断电验电，按规范操作。
         </div>
     </div>
-    
-    <div class="footer">绿修技研 · 让修车更简单</div>
+
+    <div class="footer">
+        绿修技研 · 让修车更简单　｜　<a href="https://lvxiutech.com">lvxiutech.com</a>
+    </div>
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "绿修技研 新能源维修工具箱",
+      "url": "https://lvxiutech.com/",
+      "description": "新能源维修在线工具：充电中断判责、绝缘、互锁、NTC、电芯压差与排故 SOP。"
+    }
+    </script>
 </body>
 </html>
