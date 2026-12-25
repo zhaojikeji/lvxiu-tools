@@ -11,6 +11,10 @@
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#0b1224,#101a30);color:var(--text);font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-size:14px}
 header{padding:20px 28px;border-bottom:1px solid var(--line);background:rgba(10,18,36,.9);position:sticky;top:0;z-index:10;backdrop-filter:blur(8px)}
 h1{margin:0;font-size:22px}.sub{color:var(--muted);margin-top:6px;font-size:13px;line-height:1.6}
+.promo{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid #2b4668;border-radius:14px;background:linear-gradient(180deg,#13233f,#0f1c33);margin-bottom:16px}
+.promo img{width:92px;height:92px;flex:none;border-radius:10px;background:#fff;padding:4px;display:block}
+.promo .pt{font-size:14px;line-height:1.65}.promo .pt b{color:#dbe9ff;font-size:15px}.promo .pt span{display:block;color:var(--muted);font-size:12.5px;margin-top:3px}
+@media(max-width:560px){.promo{gap:11px;padding:11px}.promo img{width:78px;height:78px}}
 main{max-width:1540px;margin:0 auto;padding:22px 28px 50px}
 .panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;margin:16px 0;overflow:hidden}
 .hd{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.hd h2{margin:0;font-size:16px}.hint{color:var(--muted);font-size:12px}.bd{padding:16px}
@@ -49,10 +53,16 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{border-bottom:1
 </div>
 <header>
 <h1>充电中断精准判责 · 绝缘/互锁责任推定 <span class="tag">GB/T 27930-2015</span> <span class="tag ok">绿修技研 V0.7</span></h1>
-<div class="sub">采集ACS文件建议使用配套学习硬件工装，详情可返回绿修技研首页加微信了解 <p><b>想学习 OBC 内部板级维修与高压系统逻辑？</b></p>
-        <a href="img/wechat-qr.jpg" style="display: block; text-align: center; background: #e67e22; color: white; text-decoration: none; font-weight: 700; padding: 12px; border-radius: 10px; font-size: 1rem;">保存二维码，加微信获取深度课程大纲</a></b></div>
+<div class="sub">上传 ASC 报文（可叠加模拟量 CSV）即可出责任方向 · 绝缘/互锁证据 · BST/CST 时序，全部解析在本地浏览器完成，报文不上传。</div>
 </header>
 <main>
+<div class="promo">
+  <img src="../img/wechat-qr.jpg" alt="绿修技研微信二维码">
+  <div class="pt">
+    <b>采集 ASC 文件建议使用课程配套工装</b>
+    <span>安全隔离 · 采集方便 · 一键导出，扫码了解工装与课程</span>
+  </div>
+</div>
 <section class="panel"><div class="bd">
 <div class="upload">
   <div><b>① ASC 报文</b><br><input id="ascFile" type="file" accept=".asc,.txt,.log"></div>
@@ -123,7 +133,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{border-bottom:1
 <section class="panel"><div class="hd"><h2>绝缘 / 互锁 证据矩阵与降级判责</h2><span class="hint">先看硬证据；无绝缘/互锁数据时按“谁先终止 / 谁无CAN信号”两级降级</span></div><div class="bd">
  <div id="evidenceGrid" class="evi"></div>
  <div id="respBox" class="verdict unknown" style="margin-top:14px"><div class="title">等待数据</div><div>上传报文或录入测量值后，这里给出绝缘/互锁证据与责任方向。</div></div>
- <div class="footer" style="margin-bottom:0">降级规则说明：规则①两侧都在持续发送 CAN 报文 → 谁先发出终止帧（BST/CST 首帧且非应答位）谁优先担责；规则②某一侧在整个录制窗口内没有任何 CAN 报文，或明显早于另一侧静默 → 通信缺失方优先担责。两条规则都是“概率责任”，最终定责仍需硬件测量、故障码与实车波形。</div>
+ <div class="footer" style="margin-bottom:0">判责结果为<b>概率责任推定</b>，最终定责仍需结合硬件测量、故障码与实车波形。缺少绝缘/互锁等模拟量时，结论会自动降级并标注证据缺口。</div>
 </div></section>
 
 <section class="panel"><div class="hd"><h2>参数曲线与异常标记</h2><span class="hint">CAN 曲线来自 ASC；模拟曲线来自 CSV / 手动 / 私有CAN映射</span></div><div class="bd">
